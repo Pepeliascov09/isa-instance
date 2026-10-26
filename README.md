@@ -145,6 +145,19 @@ which runs instancespace alone through its documented path:
 
 See [`docs/output_format.md`](docs/output_format.md#upstream-compatibility).
 
+`--preproc paper-mlc2018` (outside the interface) replaces instancespace's
+automatic PRELIM normalization by the exact preprocessing of Muñoz et al.
+(2018), *Instance spaces for machine learning classification*, for that
+paper's metadata (`reference/matilda/ml_classification/`); see
+[`docs/output_format.md`](docs/output_format.md#paper-preprocessing). The
+reproduction of that paper:
+
+```bash
+.venv-isa/bin/python scripts/run_mlc2018.py --ablation --check-determinism  # runs/mlc_*
+.venv-isa/bin/python scripts/compare_matilda.py --paper-only                # runs vs the paper
+.venv-isa/bin/python scripts/compare_matilda.py                             # + MATILDA's output/, when present
+```
+
 ## Running ISA on a new metadata
 
 In the **New instance space** block of the sidebar:
@@ -275,7 +288,7 @@ With the `.venv-isa`:
 .venv-isa/bin/python -m pytest tests/ -m "not e2e and not slow"  # the fast ones, seconds
 ```
 
-221 tests: 163 fast, 14 slow (they run the engine again on the examples, and
+232 tests: 168 fast, 20 slow (they run the engine again on the examples, and
 plain instancespace for the comparison) and 44 end-to-end.
 
 - `tests/test_loader_is.py` and `tests/test_engine.py` test the loader on
@@ -290,6 +303,13 @@ plain instancespace for the comparison) and 44 end-to-end.
   on iris and diabetes (the app's options) and on iris with no options
   (library defaults), and requires every file of `save_to_csv` to be
   byte-identical.
+- `tests/test_mlc2018.py`: the paper's own projection (Eq. 7 on the Sect. 6.1
+  preprocessing) reproduces the published R², PILOT error, topological
+  preservation and isolated instance on `reference/matilda/ml_classification/`;
+  marked `slow`, the run closest to the paper (`mlc_paper_faithful` of
+  `scripts/run_mlc2018.py`) with the values found fixed: the same R² and
+  error, the matrix equal to the paper's up to a linear map of z, the
+  footprints, determinism.
 - `tests/test_upload.py` tests the upload validation, the fraction of good
   instances (checked against instancespace's own
   `compute_binary_performance` and against the written `algorithm_bin.csv`),
@@ -392,6 +412,13 @@ The tool:
   basis of the time estimate).
 - `scripts/run_upstream_reference.py`: plain instancespace (documented path,
   no `isaspace`), the reference of `--upstream-compat`.
+- `scripts/run_mlc2018.py` and `scripts/compare_matilda.py`: the runs of the
+  Muñoz et al. (2018) reproduction and their comparison with the paper and,
+  when it arrives, with MATILDA's output.
+- `reference/matilda/ml_classification/`: that paper's metadata, PDF,
+  `paper_reference.json` (every value with its page) and the reproduction
+  report (`relatorio_reproducao.md`, in Portuguese); MATILDA's output goes to
+  `output/`.
 - `docs/output_format.md`: the contract between the engine and the interface.
 - `tests/`: loader, engine, upload and end-to-end tests.
 - `runs/` (ignored by git): runs launched from the interface.
@@ -454,6 +481,9 @@ collaborators.
 
 - instancespace: Muñoz et al., arXiv:2501.16646. Code:
   <https://github.com/andremun/pyInstanceSpace>.
+- Muñoz, M. A.; Villanova, L.; Baatar, D.; Smith-Miles, K. *Instance spaces
+  for machine learning classification*. Machine Learning, 107, 109-147, 2018
+  (reproduced in `reference/matilda/ml_classification/`).
 - Smith-Miles, K.; Muñoz, M. A. *Instance Space Analysis for Algorithm
   Testing: Methodology and Software Tools*. ACM Computing Surveys, 55(12),
   2023.

@@ -1,0 +1,156 @@
+{
+  "_about": "Values of Munoz, Villanova, Baatar & Smith-Miles (2018) used as the reference for the reproduction with isaspace.engine. Every value cites the journal page (p), the PDF page (pdf_page = p - 108) and the section, table, figure or equation. Checked against paper.pdf (sha256 below) on 2026-10-26; 'derived' marks what is not printed in the paper but was computed from it, and 'notes' what the paper leaves ambiguous.",
+  "source": {
+    "citation": "Munoz, M. A., Villanova, L., Baatar, D., & Smith-Miles, K. (2018). Instance spaces for machine learning classification. Machine Learning, 107, 109-147.",
+    "doi": "10.1007/s10994-017-5629-5",
+    "pdf": "paper.pdf",
+    "pdf_sha256": "170fd4f10ec37d26e5f80e41e8e7b81714d2401344b605d076f64f252d42ca0b",
+    "page_numbering": "journal page p = pdf page + 108 (pdf page 1 is p. 109)",
+    "supplementary": {
+      "cited_at": {"p": 109, "where": "footnote, first page"},
+      "url_in_paper": "http://users.monash.edu.au/~ksmiles/matilda/machinelearning/supplementary.pdf (p. 111, footnote 1; HTTP 403 on 2026-10-26)",
+      "url_used": "https://static-content.springer.com/esm/art%3A10.1007%2Fs10994-017-5629-5/MediaObjects/10994_2017_5629_MOESM1_ESM.pdf",
+      "used_for": "Sect. 1 (list of instances), Sect. 3 Table 1 (correlation matrix); not stored in this folder"
+    }
+  },
+  "metadata": {
+    "file": "metadata.csv",
+    "n_instances": {"value": 235, "p": 114, "section": "3.1"},
+    "n_algorithms": {"value": 10, "p": 115, "section": "3.2"},
+    "algorithms": {
+      "p": 115, "section": "3.2", "table": "Table 6 (p. 132) for the short names",
+      "paper_to_column": {"NB": "algo_NB", "LDA": "algo_LDA", "QDA": "algo_QDA", "CART": "algo_CART",
+                          "J48": "algo_J48", "KNN": "algo_KNN", "L-SVM": "algo_L_SVM",
+                          "poly-SVM": "algo_poly_SVM", "RBF-SVM": "algo_RBF_SVM", "RF": "algo_RandF"},
+      "notes": "Sect. 3.2 calls the radial kernel SVM 'RB-SVM'; Table 6 and Fig. 3 call it 'RBF-SVM'. Default parameters of the R packages (p. 115)."
+    },
+    "features": {
+      "p": 122, "pdf_page": 14, "section": "4 (list continues on p. 124)",
+      "order_in_eq7": ["H(X)max", "Hc", "MCX", "DNER", "SD(nu)", "F3", "F4", "L2", "N1", "N4"],
+      "paper_to_column": {
+        "H(X)max": "feature_Max_Normalized_Entropy_attributes",
+        "Hc": "feature_Normalized_Entropy_Class_Attribute",
+        "MCX": "feature_Mean_Mutual_Information_Attribute_Class",
+        "DNER": "feature_ErrorRate_Decision_Node",
+        "SD(nu)": "feature_WeightedDist_StdDev",
+        "F3": "feature_Max_Feature_Efficiency_F3",
+        "F4": "feature_Collective_Feature_Efficiency_F4",
+        "L2": "feature_Training_Error_Linear_Classifier_L2",
+        "N1": "feature_Fraction_Points_Class_Boundary_N1",
+        "N4": "feature_Nonlinearity_Nearest_Neighbor_Classifier_N4"
+      },
+      "selection_criterion": {"feature_feature_abs_corr_below": 0.7, "feature_performance_abs_corr_above": 0.3, "p": 122, "section": "4"},
+      "notes": "The column order of metadata.csv is the order of Eq. (7). The stated criterion does not hold for three cases in the paper's own supplementary Table 1 and in metadata.csv: corr(F3, F4) = 0.71 (data 0.705), corr(L2, N1) = 0.75 (data 0.749), and H(X)max has max |corr| with an algorithm of 0.27 (supplementary Table 1: 0.27, for CART and RB-SVM)."
+    }
+  },
+  "performance": {
+    "metric": {"value": "error rate (weighted macro-average, w_k = n_k/n)", "p": 116, "section": "3.3", "table": "Table 1"},
+    "direction": {"value": "minimize", "p": 132, "section": "7", "text": "The best algorithm is the one such that ER is the lowest for the given instance."},
+    "good_threshold": {"value": 0.2, "rule": "good if ER <= 0.2 (absolute)", "p": 125, "section": "5", "equation": "Eq. (1): h(ER) = 0 if ER <= 0.2, 1 if ER > 0.2"},
+    "beta": {"value": 0.5, "p": 132, "table": "Table 6 caption"},
+    "beta_hard_definition": {"value": "beta-hard if 50% of the algorithms have ER > 0.2", "p": 133, "section": "7",
+                             "notes": "Read as 'at least 50%': with 10 algorithms, >= 5 bad, the same as instancespace's beta = (good > 0.5 * n_algos) negated."},
+    "best_ties": {"value": null, "notes": "The paper does not say how ties for the lowest ER are broken (27 of the 235 instances have ties in metadata.csv)."},
+    "failure_markers": {"value": null, "notes": "Neither the paper nor the supplementary material mentions failed runs or placeholder error rates."}
+  },
+  "preprocessing": {
+    "p": 127, "pdf_page": 19, "section": "6.1",
+    "features": {
+      "F4": "scaled to [-0.99999, 0.99999] and tanh^-1 (atanh) transformed",
+      "Hc": "square root", "MCX": "square root", "DNER": "square root", "SD(nu)": "square root",
+      "F3": "square root", "L2": "square root", "N1": "square root",
+      "H(X)max": "none (not listed among the transformed features)",
+      "N4": "none (not listed among the transformed features)"
+    },
+    "algorithms": "square root of the error rate of every algorithm",
+    "then": "features and error rates normalized to N(0, 1)",
+    "notes": "The paper does not give the source range of the F4 scaling nor the z-score's ddof. derived: the column's own [min, max] (0 and 1.000000119 in metadata.csv; the theoretical [0, 1] would send the max above 0.99999 and atanh to NaN) and ddof = 1 (MATLAB zscore) reproduce the PILOT error 1.8658e3 (ddof = 0 gives 1.8737e3)."
+  },
+  "pilot": {
+    "p": 127, "pdf_page": 19, "section": "6.1",
+    "problem": "min ||F - B Z||_F^2 + ||Y - C Z||_F^2, Z = A F, d = 2 (Eq. 6); Appendix A: infinitely many optimal solutions",
+    "solver": {"value": "BIPOP-CMA-ES", "runs": 30, "max_evaluations_per_run": 100000, "start": "random positions", "p": 128},
+    "selection": {"value": "highest topological preservation = Pearson correlation between pairwise distances in feature space and in instance space", "p": 128},
+    "topological_preservation": {"value": 0.8026, "p": 128},
+    "error": {
+      "lower_bound_corollary1": {"value": 1721.6, "p": 127},
+      "eq13_right_invertible": {"value": 1874.9, "p": 127},
+      "numerical_mean_30_runs": {"value": 1865.8, "std": 2.0758e-12, "p": 128},
+      "pca_projection_mean_30_runs": {"value": 2040.3, "std": 8.0996e-13, "p": 128},
+      "ratio_lower_bound_to_numerical": {"value": 0.9227, "p": 128},
+      "mean_per_instance_feature_algorithm": {"value": 0.36, "p": 127}
+    },
+    "projection": {
+      "p": 128, "pdf_page": 20, "equation": "Eq. (7)",
+      "convention": "Z = A^T f, A is 10 x 2, rows in metadata.features.order_in_eq7, columns (z1, z2)",
+      "A": [[0.070, 0.180], [0.094, 0.618], [-0.277, -0.052], [0.114, 0.192], [0.045, -0.100],
+            [-0.128, 0.151], [-0.045, 0.077], [0.184, 0.017], [0.449, 0.223], [0.132, -0.112]]
+    },
+    "r2": {
+      "definition": {"value": "R^2 = cor(y, y_hat)^2", "p": 125, "section": "5",
+                     "notes": "p. 128 says 'defined as in Sect. 4'; the definition is in Sect. 5."},
+      "features": {
+        "source": "Fig. 2 panel titles, p. 129 (pdf page 21)",
+        "values": {"H(X)max": 0.116, "Hc": 0.830, "MCX": 0.680, "DNER": 0.558, "SD(nu)": 0.389,
+                   "F3": 0.645, "F4": 0.264, "L2": 0.655, "N1": 0.910, "N4": null},
+        "notes": "Panel (j) repeats panel (h) (title 'L2 | R2=0.655' and the same points), so the R^2 of N4 is not published. derived: the median 0.650 over the 20 variables implies R^2(N4) <= 0.645."
+      },
+      "algorithms": {
+        "source": "Fig. 3 panel titles, p. 130 (pdf page 22)",
+        "values": {"NB": 0.574, "LDA": 0.398, "QDA": 0.367, "CART": 0.791, "J48": 0.788, "KNN": 0.805,
+                   "L-SVM": 0.754, "poly-SVM": 0.746, "RBF-SVM": 0.787, "RF": 0.456}
+      },
+      "summary": {"best_feature": ["N1", 0.910], "worst_feature": ["H(X)max", 0.116],
+                  "best_algorithm": ["KNN", 0.805], "worst_algorithm": ["QDA", 0.367],
+                  "median_all_20": 0.650, "p": 128, "section": "6.2"}
+    }
+  },
+  "trace": {
+    "p": 132, "pdf_page": 24, "section": "7; Algorithm 1 and 2 in Appendix B, p. 143",
+    "algorithm": "Algorithm 1: drop instances closer than delta, Delaunay triangulation, drop triangles with a side > Delta, drop triangles with density < rho or purity < pi; Algorithm 2: contradictions by triangle intersection",
+    "delta_min_distance_fraction_of_max_distance": 0.01,
+    "Delta_max_distance_fraction_of_max_distance": 0.25,
+    "rho_min_density": 10,
+    "pi_min_purity": 0.75,
+    "observed_performance": {"value": true, "notes": "Footprints built from the observed ER (Eq. 1); no prediction model is used in Sect. 7."},
+    "normalization": {"area": 11.6685, "density": 19.8827, "of": "the convex hull that encloses all instances", "p": 133,
+                      "notes": "derived: 11.6685 x 19.8827 = 232.0 instances. The plain convex hull of Z = A^T f over the 235 instances has area 14.925; a literal reading of Algorithm 1 with every instance good gives 13.388 (235 instances). Not reproduced."}
+  },
+  "table6": {
+    "p": 132, "pdf_page": 24, "caption": "Footprint analysis of the algorithms using Eq. (1) and beta = 0.5",
+    "units": "percent: area_n = area / 11.6685, density_n = density / 19.8827, purity",
+    "good": {
+      "NB": [43.5, 115.0, 97.4], "LDA": [40.2, 131.8, 98.4], "QDA": [8.5, 238.3, 97.9],
+      "CART": [57.6, 114.5, 98.7], "J48": [63.7, 108.9, 98.1], "KNN": [62.4, 109.2, 98.1],
+      "L-SVM": [53.1, 125.1, 98.7], "poly-SVM": [37.1, 126.6, 98.2], "RBF-SVM": [55.5, 126.6, 96.9],
+      "RF": [50.4, 129.0, 95.4]
+    },
+    "best": {
+      "NB": [0.3, 516.7, 100.0], "LDA": [0.0, 0.0, 0.0], "QDA": [0.0, 0.0, 0.0],
+      "CART": [5.2, 74.9, 77.8], "J48": [6.5, 178.9, 81.5], "KNN": [0.6, 292.6, 100.0],
+      "L-SVM": [5.4, 112.4, 85.7], "poly-SVM": [0.0, 0.0, 0.0], "RBF-SVM": [0.0, 0.0, 0.0],
+      "RF": [15.9, 197.3, 75.3]
+    },
+    "beta_easy": [52.3, 128.5, 98.7],
+    "beta_hard": [19.7, 140.2, 90.6],
+    "notes": "beta-easy and beta-hard are printed in the 'Best algorithm' column block. A 'best' footprint of 0.0/0.0/0.0 is an empty footprint."
+  },
+  "isolated_instance": {
+    "p": 133, "pdf_page": 25, "section": "7",
+    "z": [0.744, 2.833],
+    "nearest_z": [0.938, 2.281],
+    "text": "This single instance has ER > 20% for all algorithms except J48, whereas the nearby instances have ER > 20% for all algorithms.",
+    "derived": {
+      "label": "trains",
+      "nearest_label": "heart_va_no_Nas",
+      "z_from_metadata": [0.745, 2.831],
+      "nearest_z_from_metadata": [0.937, 2.281],
+      "how": "Z = A^T f with A of Eq. (7) and f the metadata features after the Sect. 6.1 preprocessing (ddof = 1); trains is one of the two instances good only for J48 (the other, auto8, is at [-0.136, 1.465])"
+    }
+  },
+  "supplementary_table1": {
+    "source": "supplementary material, Sect. 3, Table 1 (p. 9 of the supplementary)",
+    "kind": "derived: Pearson correlation of the raw metadata.csv columns (max |difference| 0.005 for algorithm x feature)",
+    "notes": "The H(X)max x N1 entry is 0.21 in the H(X)max row and 0.12 in the N1 row; the data gives 0.121."
+  }
+}

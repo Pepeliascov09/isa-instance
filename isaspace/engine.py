@@ -69,6 +69,22 @@ near-duplicate pairs are still counted), no orientation, and coordinates.csv
 is the one save_to_csv wrote. The extra files are still written, from the
 same Model, and ``run_info.json["upstream_compat"]`` records the mode.
 
+Paper preprocessing (outside the UI): ``preproc="paper-mlc2018"`` (CLI
+``--preproc paper-mlc2018``) replaces instancespace's automatic PRELIM
+normalization by the exact transformation of Muñoz, Villanova, Baatar &
+Smith-Miles (2018), Mach Learn 107:109-147, Sect. 6.1 (p. 127), for the
+metadata of that paper (reference/matilda/ml_classification/): F4 scaled from
+its own [min, max] to [-0.99999, 0.99999] and atanh-transformed; Hc, MCX, DNER, SD(nu), F3, L2 and
+N1 square-rooted; H(X)max and N4 untouched; the error rate of every algorithm
+square-rooted; then everything z-scored (ddof=1, MATLAB's zscore). It forces
+``auto.preproc=False``, so PRELIM computes y_bin, beta and the best algorithm
+on the raw error rates and leaves x untouched (checked); the transformed x and y
+enter at SIFTED through ``run_stage(SiftedStage, x=..., y=...)``, which
+instancespace keeps for the stages after it (feature_process.csv and
+algorithm_process.csv are the transformed matrices). Recorded in
+``run_info.json["preproc"]``. With ``upstream_compat`` the files are no longer
+those of plain instancespace, and ``run_info.json["upstream_compat"]`` says so.
+
 Command line (used by the UI, isaspace.ui.runner, to run the engine in a
 subprocess): see ``main``.
 
@@ -192,6 +208,27 @@ FOOTPRINT_PATTERNS = (
     "footprint_*_tetrahedra.csv", "footprint_*_boundary_faces.csv",
 )
 GENERATED_BY = "isaspace.engine.run_instancespace"
+
+# paper-mlc2018 preprocessing: Muñoz et al. (2018), Mach Learn 107:109-147,
+# Sect. 6.1 (p. 127); features by their metadata.csv names, without "feature_"
+MLC2018_REFERENCE = ("Muñoz, Villanova, Baatar & Smith-Miles (2018), Instance spaces for "
+                     "machine learning classification, Mach Learn 107:109-147, Sect. 6.1, p. 127")
+MLC2018_SQRT = (
+    "Normalized_Entropy_Class_Attribute",        # Hc
+    "Mean_Mutual_Information_Attribute_Class",   # MCX
+    "ErrorRate_Decision_Node",                   # DNER
+    "WeightedDist_StdDev",                       # SD(nu)
+    "Max_Feature_Efficiency_F3",                 # F3
+    "Training_Error_Linear_Classifier_L2",       # L2
+    "Fraction_Points_Class_Boundary_N1",         # N1
+)
+MLC2018_ATANH = "Collective_Feature_Efficiency_F4"            # F4
+MLC2018_IDENTITY = (
+    "Max_Normalized_Entropy_attributes",         # H(X)max
+    "Nonlinearity_Nearest_Neighbor_Classifier_N4",   # N4
+)
+MLC2018_ATANH_BOUND = 0.99999
+ZSCORE_DDOF = 1       # MATLAB's zscore; with ddof=1 the paper's PILOT error is reproduced
 
 
 # --------------------------------------------------------------------------- #
@@ -710,6 +747,67 @@ def _rotate_outputs(outdir, rot, projection=None):
 
 
 # --------------------------------------------------------------------------- #
+# paper preprocessing
+# --------------------------------------------------------------------------- #
+def _zscore(m):
+    return (m - m.mean(axis=0)) / m.std(axis=0, ddof=ZSCORE_DDOF)
+
+
+def preproc_paper_mlc2018(x, y, feat_labels):
+    """Transformation of Muñoz et al. (2018), Sect. 6.1, on raw x (features) and
+    y (error rates); see "Paper preprocessing" in the module docstring.
+
+    The features must be exactly the paper's ten (MLC2018_* names), with no
+    NaN; the square-rooted columns and y must be non-negative. F4 is scaled
+    from its own [min, max] (0 and 1.000000119 in the paper's metadata: from the
+    theoretical [0, 1] the maximum would pass the bound and atanh give NaN).
+
+    Returns (x, y, record for run_info["preproc"]).
+    """
+    feats = [str(f) for f in feat_labels]
+    expected = set(MLC2018_SQRT) | {MLC2018_ATANH} | set(MLC2018_IDENTITY)
+    if set(feats) != expected or len(feats) != len(expected):
+        raise ValueError(f"preproc paper-mlc2018 needs exactly the features {sorted(expected)}; "
+                         f"got {feats}")
+    x = np.array(x, dtype=float)
+    y = np.array(y, dtype=float)
+    if np.isnan(x).any() or np.isnan(y).any():
+        raise ValueError("preproc paper-mlc2018: the metadata has NaN (the paper's has none)")
+    transform = {}
+    for j, f in enumerate(feats):
+        if f in MLC2018_SQRT:
+            if (x[:, j] < 0).any():
+                raise ValueError(f"preproc paper-mlc2018: {f} has negative values (square root)")
+            x[:, j] = np.sqrt(x[:, j])
+            transform[f] = "sqrt"
+        elif f == MLC2018_ATANH:
+            lo, hi = float(x[:, j].min()), float(x[:, j].max())
+            if hi <= lo:
+                raise ValueError(f"preproc paper-mlc2018: {f} is constant")
+            scaled = -MLC2018_ATANH_BOUND + 2 * MLC2018_ATANH_BOUND * (x[:, j] - lo) / (hi - lo)
+            x[:, j] = np.arctanh(scaled)
+            transform[f] = {"transform": "atanh of the column scaled to [-b, b]",
+                            "b": MLC2018_ATANH_BOUND, "min": lo, "max": hi}
+        else:
+            transform[f] = "none"
+    if (y < 0).any():
+        raise ValueError("preproc paper-mlc2018: negative error rates (square root)")
+    y = np.sqrt(y)
+    record = {
+        "mode": "paper-mlc2018",
+        "reference": MLC2018_REFERENCE,
+        "features": transform,
+        "algorithms": "sqrt",
+        "then": f"z-score of every column (ddof={ZSCORE_DDOF})",
+        "zscore_ddof": ZSCORE_DDOF,
+    }
+    return _zscore(x), _zscore(y), record
+
+
+PREPROC_MODES = {"paper-mlc2018": preproc_paper_mlc2018}
+
+
+# --------------------------------------------------------------------------- #
 # output folder
 # --------------------------------------------------------------------------- #
 def _engine_files(outdir):
@@ -775,7 +873,8 @@ def _footprint_files(outdir, algo_labels):
 # API
 # --------------------------------------------------------------------------- #
 def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
-                      fix_near_duplicates=True, orient=True, upstream_compat=False):
+                      fix_near_duplicates=True, orient=True, upstream_compat=False,
+                      preproc=None):
     """Run instancespace on `metadata_path` and write the folder `outdir`.
 
     Parameters
@@ -798,6 +897,9 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
     upstream_compat : the files of save_to_csv identical to plain instancespace
         (see "Upstream compatibility" in the module docstring); overrides
         `fix_near_duplicates` and `orient` (both off).
+    preproc : None (instancespace's PRELIM) or a key of PREPROC_MODES
+        ("paper-mlc2018"; see "Paper preprocessing" in the module docstring);
+        forces auto.preproc=False.
 
     Returns the dict written to run_info.json. A failing stage becomes a
     RuntimeError naming the stage; the output folder is only touched after
@@ -810,6 +912,12 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
     opts = build_options(options, upstream_compat)
     if upstream_compat:
         fix_near_duplicates = orient = False
+    preproc_info = {"mode": None}
+    if preproc is not None:
+        if preproc not in PREPROC_MODES:
+            raise ValueError(f"unknown preproc {preproc!r}; options: {sorted(PREPROC_MODES)}")
+        preproc_info = {"mode": preproc, "auto_preproc_requested": bool(opts.auto.preproc)}
+        opts = dataclasses.replace(opts, auto=dataclasses.replace(opts.auto, preproc=False))
     meta = _read_metadata(metadata_path)
     auxiliary, declared_types = _read_auxiliary(metadata_path)
     feats_input = [str(f) for f in meta.feature_names]
@@ -827,11 +935,13 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
     try:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
-            z_fixed = z_pilot = None
+            z_fixed = z_pilot = preproc_xy = None
             for name, stage in STAGES:
                 if progress is not None:
                     progress(name)
                 extra = {"z": z_fixed} if name == "TRACE" and z_fixed is not None else {}
+                if name == "SIFTED" and preproc_xy is not None:
+                    extra = {"x": preproc_xy[0], "y": preproc_xy[1]}
                 t0 = time.perf_counter()
                 try:
                     out = isp.run_stage(stage, **extra)
@@ -840,6 +950,17 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
                 timings[name] = round(time.perf_counter() - t0, 3)
                 if name == "PREPROCESSING":
                     feats_pre = [str(f) for f in out.feat_labels]
+                elif name == "PRELIM" and preproc is not None:
+                    # auto.preproc=False: no clipping or Box-Cox of x (y is replaced
+                    # from the raw error rates whatever PRELIM did with it)
+                    if not np.array_equal(out.x, out.x_raw, equal_nan=True):
+                        raise RuntimeError("preproc: PRELIM changed x with auto.preproc=False")
+                    x_pp, y_pp, record = PREPROC_MODES[preproc](out.x_raw, out.y_raw, feats_pre)
+                    preproc_xy = (x_pp, y_pp)
+                    preproc_info.update(record)
+                    preproc_info["applied_to"] = (
+                        "x and y entering SIFTED (run_stage(SiftedStage, x=..., y=...)); "
+                        "PRELIM's y_bin, beta and best algorithm come from the raw error rates")
                 elif name == "SIFTED":
                     # labels aligned with the rows of x (and of the PILOT z)
                     labels_z = [str(x) for x in out.inst_labels]
@@ -927,9 +1048,12 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
             "enabled": bool(upstream_compat),
             "identical_to": ("InstanceSpace(metadata, options).build() + Model.save_to_csv "
                              "of instancespace, for every file save_to_csv writes"
-                             if upstream_compat else None),
+                             if upstream_compat and preproc is None else None),
             "options_base": "instancespace defaults" if upstream_compat else "DEFAULT_OPTIONS",
+            **({"not_identical_because": f"preproc {preproc} replaces x and y before SIFTED"}
+               if upstream_compat and preproc is not None else {}),
         },
+        "preproc": preproc_info,
         "files": sorted({p.name for p in _engine_files(outdir)} | {"run_info.json"}),
         "warnings": warns,
         "instancespace_warnings": list(dict.fromkeys(is_warnings)),
@@ -950,7 +1074,7 @@ def main(argv=None):
     (exit code 1); everything else is log.
 
     python -m isaspace.engine --metadata M.csv --outdir FOLDER [--options JSON] [--no-orient]
-                              [--upstream-compat]
+                              [--upstream-compat] [--preproc paper-mlc2018]
     """
     parser = argparse.ArgumentParser(description="Run instancespace on a metadata.csv")
     parser.add_argument("--metadata", required=True)
@@ -963,6 +1087,9 @@ def main(argv=None):
     parser.add_argument("--upstream-compat", action="store_true",
                         help="the files of save_to_csv identical to plain instancespace: "
                              "library default options, no jitter, no rotation")
+    parser.add_argument("--preproc", choices=sorted(PREPROC_MODES), default=None,
+                        help="replace PRELIM's automatic normalization by a paper's exact "
+                             "preprocessing (forces auto.preproc=false); not used by the UI")
     args = parser.parse_args(argv)
     logger.remove()
     logger.add(sys.stderr, level="INFO")
@@ -973,7 +1100,8 @@ def main(argv=None):
     try:
         run_instancespace(args.metadata, args.outdir, options=json.loads(args.options),
                           progress=lambda stage: signal(f"stage {stage}"),
-                          orient=not args.no_orient, upstream_compat=args.upstream_compat)
+                          orient=not args.no_orient, upstream_compat=args.upstream_compat,
+                          preproc=args.preproc)
     except Exception as exc:  # noqa: BLE001 -- the message goes to the UI
         traceback.print_exc()
         signal("error " + f"{type(exc).__name__}: {exc}".replace("\n", " "))

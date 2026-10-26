@@ -103,7 +103,8 @@ JSON object.
 | `auxiliary_files` | list[str] | which of `annotations.json`, `degenerate_report.csv` and `feature_info.csv` were copied |
 | `good_rule` | str | the rule of `algorithm_bin.csv`, e.g. `"good = algo_* >= 0.5"` |
 | `orientation` | dict | the standard rotation of the geometric outputs; see [Orientation](#orientation) |
-| `upstream_compat` | dict | `{"enabled", "identical_to", "options_base"}`; see [Upstream compatibility](#upstream-compatibility) |
+| `upstream_compat` | dict | `{"enabled", "identical_to", "options_base"}`, plus `not_identical_because` when `preproc` is on; see [Upstream compatibility](#upstream-compatibility) |
+| `preproc` | dict | `{"mode": null}` (instancespace's PRELIM), or the paper preprocessing that replaced it; see [Paper preprocessing](#paper-preprocessing) |
 | `timings_s` | dict | seconds per stage (`PREPROCESSING` … `TRACE`), plus `near_duplicate_check`, `build_total` and `writing` |
 | `trace_robustness` | dict | see below |
 | `footprint_files` | dict | `{algo: {"good": file or null, "best": file or null}}`; see TRACE |
@@ -324,6 +325,36 @@ deterministic.
 
 Without jitter, the legacy TRACE problem described in `trace_robustness`
 comes back: in hill-valley, compatible mode gives empty good footprints.
+
+## Paper preprocessing
+
+`python -m isaspace.engine ... --preproc paper-mlc2018` (`preproc=` of
+`run_instancespace`; not offered by the interface) replaces instancespace's
+automatic PRELIM normalization (IQR clipping, Box-Cox, z-score) by the exact
+transformation of Muñoz, Villanova, Baatar & Smith-Miles (2018), Mach Learn
+107:109-147, Sect. 6.1, for the metadata of that paper
+(`reference/matilda/ml_classification/metadata.csv`; any other feature set is
+refused):
+
+- F4 scaled from its own [min, max] to [-0.99999, 0.99999] and atanh-transformed;
+- Hc, MCX, DNER, SD(nu), F3, L2 and N1 square-rooted; H(X)max and N4 untouched;
+- the error rate of every algorithm square-rooted;
+- every column z-scored with ddof = 1.
+
+It forces `auto.preproc = false`: PRELIM computes `y_bin`, `beta` and the best
+algorithm on the raw error rates and leaves x untouched (checked), and the
+transformed x and y enter SIFTED through `run_stage(SiftedStage, x=..., y=...)`,
+which instancespace keeps for the later stages. So `feature_process.csv` and
+`algorithm_process.csv` hold the transformed matrices and `feature_raw.csv`,
+`algorithm_raw.csv` and `algorithm_bin.csv` the raw ones.
+
+`run_info.json["preproc"]`: `mode`, `auto_preproc_requested` (the
+`auto.preproc` of the options before it was forced off), `reference`,
+`features` (`{feature: "sqrt" | "none" | {"transform", "b", "min", "max"}}`),
+`algorithms`, `then`, `zscore_ddof` and `applied_to`. With `--upstream-compat`
+the `save_to_csv` files are no longer those of plain instancespace:
+`upstream_compat.identical_to` is `null` and
+`upstream_compat.not_identical_because` says why.
 
 ---
 
