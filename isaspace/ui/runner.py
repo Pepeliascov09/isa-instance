@@ -86,24 +86,27 @@ def write_inputs(path: Path, metadata: bytes, annotations: bytes | None = None,
     return folder / "metadata.csv"
 
 
-def command(metadata_path, outdir, options, orient=True, raw_perf_boxcox=False) -> list:
+def command(metadata_path, outdir, options, orient=True, raw_perf_boxcox=False,
+            invariant_trace=False) -> list:
     cmd = [sys.executable, "-m", "isaspace.engine", "--metadata", str(metadata_path),
            "--outdir", str(outdir), "--options", json.dumps(options)]
     if not orient:
         cmd.append("--no-orient")
     if raw_perf_boxcox:
         cmd.append("--raw-perf-boxcox")
+    if invariant_trace:
+        cmd.append("--invariant-trace")
     return cmd
 
 
 def launch(metadata_path, outdir, options, on_stage=None, on_finish=None, orient=True,
-           raw_perf_boxcox=False) -> Run:
+           raw_perf_boxcox=False, invariant_trace=False) -> Run:
     """Start the engine in a subprocess; the callbacks run in the reader
     thread (whoever updates the UI must hand them to the session's document)."""
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     proc = subprocess.Popen(
-        command(metadata_path, outdir, options, orient, raw_perf_boxcox), cwd=ROOT,
+        command(metadata_path, outdir, options, orient, raw_perf_boxcox, invariant_trace), cwd=ROOT,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT, text=True, bufsize=1, encoding="utf-8", errors="replace",
     )

@@ -25,13 +25,12 @@ O `model.mat` não traz versão, só a data de criação: 04/06/2020, 01:40 (Win
 | (c) área normalizada | área / área da footprint do **espaço inteiro**, construída pelo mesmo `TRACEbuild` (`TRACE.m:22`, `:262-266`): DBSCAN (nn até 100, `:115`) e `boundary(P, 1)` (`:120`) | **em parte:** o espaço do MATLAB tem área 19,73 (4.774 instâncias dentro); o do instancespace, nas mesmas coordenadas, 23,34. Só esse denominador leva a "good" de grad_boost (pureza 0) de 0,70 para 0,82 |
 | (d) recorte por outras footprints | **Sim.** As "best" se cortam duas a duas (`TRACE.m:48-59`) e a "good" de cada algoritmo é cortada pela "bad" do **mesmo** algoritmo (`:60-63`); quem tem menor pureza na interseção perde a área e é reajustado (`TRACEtight`, `:210-236`). O instancespace não constrói footprints "bad" | **adaboost, sim:** a "good", com pureza 0,15, perde a interseção para a "bad". Lendo o `TRACE.m` em Python, a área normalizada dá **0,005**, igual à da página. **grad_boost, não:** a mesma regra o leva a 0,007, mas nas saídas do MATILDA a "good" e a "bad" do grad_boost se sobrepõem em 15,19 (77% do espaço). Ou seja, a página não removeu essa contradição como o código manda; a causa está em aberto |
 
-A releitura em Python (`scripts/trace_matlab2020.py`) aproxima o `boundary` do MATLAB por um alpha shape de região única e ignora o `rmslivers`. Ela reproduz só a área normalizada "good" do adaboost; a densidade (2,25 contra 1,95), a pureza (0,78 contra 0,625) e o resto da tabela não. O espaço sai com 23,3 contra 19,7.
-
-O PYTHIA de 2020 ajusta o SVM com `fitcsvm(..., 'OptimizeHyperparameters', 'auto')` em 20 avaliações (`PYTHIA.m:44-53`). Que C = 0,001 seja o limite inferior do intervalo padrão do MATLAB [10⁻³, 10³] vem da documentação do MATLAB; não verifiquei aqui.
+A releitura em Python (`scripts/trace_matlab2020.py`) aproxima o `boundary` do MATLAB por um alpha shape de região única e ignora o `rmslivers`; reproduz só a área "good" do adaboost (densidade 2,25 contra 1,95, pureza 0,78 contra 0,625; espaço 23,3 contra 19,7). O PYTHIA de 2020 usa `fitcsvm(..., 'OptimizeHyperparameters', 'auto')` em 20 avaliações (`PYTHIA.m:44-53`); que C = 0,001 seja o limite inferior do intervalo padrão do MATLAB vem da documentação, não verifiquei.
 
 ## 3. Mudanças no engine
 
 - **Bug do `fileidx` (corrigido no engine):** o PRELIM do instancespace devolve os rótulos do subconjunto como `PrelimOutput.instlabels`, mas `Model.data.inst_labels` continua com todos os rótulos, e o `save_to_csv` quebra. O engine agora troca os rótulos (e as fontes) pelos do PRELIM antes de gravar e registra isso em `run_info.json["instance_subset"]`. O teste novo (`tests/test_fileidx.py`, iris com 100 de 150 linhas, nos dois modos) falhou antes da correção, com o erro original, e passa depois. O instancespace não foi alterado.
+- **Testes de navegador:** 44 e2e passam (o lasso instável do blood-transfusion não falhou nesta rodada); a caixa do Box-Cox aparece legível nas opções avançadas.
 - **Opção `--raw-perf-boxcox`** (desligada por padrão; caixa "Box-Cox of the raw performance" nas opções avançadas da interface): aplica o Box-Cox ao desempenho bruto, como o MATLAB de 2020; vai para `run_info.json["perf_boxcox"]` e `docs/output_format.md`. Nas 4.855 instâncias, os λ saem iguais aos do `model.mat` e o `algorithm_process.csv` bate com o do MATILDA a **6,1·10⁻¹⁴**; "good", beta e melhor algoritmo não mudam. Tempos: PILOT 37 s, PYTHIA 471 s, TRACE 17 s, total 525 s.
 
 ## 4. Comparação estágio por estágio (com `--raw-perf-boxcox`)
@@ -44,26 +43,25 @@ O PYTHIA de 2020 ajusta o SVM com `fitcsvm(..., 'OptimizeHyperparameters', 'auto
 | PYTHIA | acurácia a até 3 pontos e precisão a até 5 (fora o linear_svr); seletor com 77% de precisão (MATILDA: 64%); C bem diferente (MATILDA usa 0,001–0,002 em 6 de 8 SVMs, o nosso 0,1–2,7) |
 | TRACE | continua muito diferente (grad_boost "good": 0,006 contra 0,773): a causa está no TRACE (seção 2), não na projeção |
 
-<img src="ours_vs_matilda_rawy.png" style="width:66%" alt="Projeções do MATILDA e do nosso engine com Y bruto">
+<img src="ours_vs_matilda_rawy.png" style="width:46%" alt="Projeções do MATILDA e do nosso engine com Y bruto">
 
 ## 5. linear_svr
 
-A média 1,615 vem dos dados: sem as 48 piores instâncias (1%), a média cai para 0,97. No MATILDA, o SVM do linear_svr (C = 0,002) não prevê nenhuma instância como "good", embora haja sinal no espaço (AUC 0,71 com kNN). No nosso engine, com C = 0,44, ele prevê, mas o seletor também nunca o escolhe: o seletor fica com o algoritmo previsto como "good" de maior precisão, e outros têm precisão maior.
+A média 1,615 vem dos dados (sem as 48 piores instâncias, 1%, cai para 0,97). No MATILDA o SVM do linear_svr (C = 0,002) não prevê nenhuma instância "good", embora haja sinal no espaço (AUC 0,71 com kNN); no nosso engine (C = 0,44) ele prevê, mas o seletor, que fica com o algoritmo previsto "good" de maior precisão, também nunca o escolhe.
 
-## 6. Escala do TRACE e normalização do espaço
+## 6. Escala do TRACE: diagnóstico e a opção `--invariant-trace`
 
-O TRACE do instancespace usa distâncias absolutas (raio do DBSCAN, alpha shape, tolerâncias, buffer). Por isso transformações de determinante 1, que preservam qualquer área, mudam as footprints em até 0,14 de área normalizada. A causa foi confirmada: a variação some quando essas etapas medem distâncias na métrica original.
+O TRACE do instancespace usa distâncias absolutas, então transformações de determinante 1 (que preservam qualquer área) mudam as footprints em até 0,14 de área normalizada. Normalizar a nuvem antes (centralizar, covariância identidade, orientação padronizada) zera isso para esticamentos e cisalhamentos, mas sobravam variações de até 0,17 sob rotação de 90° e 0,18 sob espelho. **Diagnóstico (verificado, nas coordenadas normalizadas):**
 
-**Proposta testada** (experimento; o padrão do engine não mudou): antes do TRACE, centralizar, deixar a covariância igual à identidade e aplicar a orientação padronizada.
+- **H1, raio do DBSCAN pela amplitude dos eixos: não explica.** Para 90° e espelhos o raio nem muda (0,22022 nos dois casos); fixando o raio no valor da nuvem original a variação continua idêntica. Só entra em ângulos genéricos (37°: raio 11% maior).
+- **H2, ordem das linhas: não explica.** Três permutações dão diferença exatamente 0 (o TRACE ordena os pontos com `np.unique`).
+- **Etapa responsável: o início do anel do alpha shape.** Testando cada etapa na métrica da nuvem original: só o alpha shape zera a variação de 90° e espelho; todas as outras juntas, sem ele, deixam a variação inteira. O alpha shape é geometricamente igual (`equals`), mas o anel começa em outro vértice; o `simplify` (Douglas-Peucker) fixa o primeiro vértice e simplifica diferente já na footprint do espaço (13,7247 vs 13,7242), e a poda por pureza e a remoção de contradições amplificam até 0,17. Canonicalizar o anel (anti-horário, início no vértice mais distante do centroide) antes do `simplify` zera a diferença nas três isometrias.
 
-- **(a) Invariância: sim.** Sob diag(2, ½), diag(4, ¼) e cisalhamento, a nuvem normalizada é a mesma (até 2·10⁻¹⁴) e as footprints são idênticas.
-- **(b) O que quebra:**
-    - A orientação fixa a rotação, mas não a reflexão: uma projeção espelhada vira o espelho da normalizada, e as footprints mudam até 0,18.
-    - O TRACE também não é invariante a rotações: 90° muda até 0,17 e 37° até 0,09. *Hipótese, não isolada:* a ordem dos pontos no DBSCAN e a caixa alinhada aos eixos no raio. Então a normalização só dá resultados reprodutíveis com uma convenção fixa de rotação **e** de reflexão.
-    - A normalização também troca a métrica do PILOT pela da covariância, exige gravar a matriz de projeção já transformada e depende das instâncias usadas para estimar a covariância.
-- **(c) Mudança em relação à configuração atual:** as áreas normalizadas "good" mudam 0,05 em média e até 0,12 (grad_boost: 0,558 → 0,442).
+**A opção** (desligada por padrão; caixa "Invariant TRACE" na interface; `run_info.json["invariant_trace"]`; `docs/output_format.md`): o z do TRACE é centralizado e branqueado, orientado, com a **reflexão fixada** pelo sinal da assimetria da coordenada ao longo da diagonal de 45° (ímpar sob o espelho pela reta de 135°, que mantém o centroide "ruim"; espelha-se quando é positiva; |assimetria| ≤ 10⁻¹² é empate: sem espelho, registrado; nos cinco conjuntos testados ela fica a 2–4,5 erros-padrão de zero) e arredondado a 8 decimais, para que o ruído de 10⁻¹⁵ do mapa não chegue às contagens discretas de pontos em polígonos (sem isso, uma footprint "best" do iris aparecia num mapa e não noutro). O TRACE roda com o raio do DBSCAN pela **caixa envolvente de área mínima** (a mesma fórmula no ângulo que a minimiza: invariante; na configuração atual muda o raio −1,8% no espaço e −5% a −14% nas "good", contra −15% a −25% do casco convexo) e com anéis canônicos antes de `simplify` e `triangulate`. O TRACE original ainda roda (o `run_stage` da biblioteca não aceita subclasse) e tem a saída substituída; o z vai para `coordinates_trace.csv`, sobre o qual a interface desenha as footprints.
 
-<img src="trace_whitened.png" style="width:70%" alt="Footprint good de grad_boost antes e depois da normalização em três transformações">
+**Resultado (`scripts/trace_invariant.py`, 7.693 instâncias, matriz da página):** sob diag(2, ½), diag(4, ¼), cisalhamento, rotações de 30°, 90° e 180°, espelho e três composições, a configuração atual muda a área normalizada em até 0,14 e a pureza em até 1,0; **com a opção, a diferença é exatamente 0 nas 11 transformações** (área, densidade e pureza), com a reflexão aplicada só nos três mapas que contêm espelho. Em relação à configuração atual, as áreas "good" mudam 0,05 em média e até 0,11 (grad_boost: 0,558 → 0,449), porque o quadro branqueado é outro quadro. Testes: `tests/test_invariant_trace.py` (no iris, sem a opção o TRACE muda sob cada um dos 8 tipos de mapa; com ela, igual a 10⁻⁹).
+
+<img src="trace_invariant.png" style="width:88%" alt="Footprint good de grad_boost sob quatro transformações, sem e com --invariant-trace">
 
 ## 7. Features com IQR zero
 

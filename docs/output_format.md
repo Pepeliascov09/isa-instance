@@ -47,8 +47,8 @@ has another format and does not follow this contract.
   prefixes.
 - **Algorithm order:** that of the `algorithm_raw.csv` columns, equal to
   `run_info.algorithms`. Portfolio indices refer to this order.
-- **Files whose absence is meaningful:** `coordinates_trace.csv` (no jitter)
-  and the `footprint_*.csv` (empty footprint).
+- **Files whose absence is meaningful:** `coordinates_trace.csv` (no jitter
+  and no invariant TRACE) and the `footprint_*.csv` (empty footprint).
 - **Origin of each file:** *sc* = written by instancespace's
   `Model.save_to_csv`; *eng* = written by the engine.
 
@@ -108,6 +108,7 @@ JSON object.
 | `upstream_compat` | dict | `{"enabled", "identical_to", "options_base"}`, plus `not_identical_because` when `preproc` is on; see [Upstream compatibility](#upstream-compatibility) |
 | `preproc` | dict | `{"mode": null}` (instancespace's PRELIM), or the paper preprocessing that replaced it; see [Paper preprocessing](#paper-preprocessing) |
 | `perf_boxcox` | dict | `{"mode": "instancespace"}`, or the raw-performance Box-Cox that replaced PRELIM's; see [Raw-performance Box-Cox](#raw-performance-box-cox-matlab-2020) |
+| `invariant_trace` | dict | `{"enabled": false}`, or the whitening, orientation, reflection and TRACE changes of the invariant TRACE; see [Invariant TRACE](#invariant-trace) |
 | `timings_s` | dict | seconds per stage (`PREPROCESSING` … `TRACE`), plus `near_duplicate_check`, `build_total` and `writing` |
 | `trace_robustness` | dict | see below |
 | `footprint_files` | dict | `{algo: {"good": file or null, "best": file or null}}`; see TRACE |
@@ -393,6 +394,69 @@ are those of its `model.mat` and `algorithm_process.csv` matches MATILDA's to
 `lambda`, `mu`, `sigma` (per algorithm, in `run_info.algorithms` order) and
 `applied_to`. With `--upstream-compat`, `upstream_compat.identical_to` is
 `null` and `not_identical_because` says why.
+
+## Invariant TRACE
+
+`python -m isaspace.engine ... --invariant-trace` (`invariant_trace=True`; off
+by default; "Invariant TRACE" in the interface's advanced options) makes the
+footprints independent of the linear map PILOT happens to return. The legacy
+TRACE works in absolute units of z, so a map of determinant 1 (which keeps
+every area) changes the footprints, and two of its steps are not even
+invariant to rotations and reflections: the alpha-shape ring starts at a
+vertex that depends on the orientation and Douglas-Peucker `simplify` keeps
+the first vertex fixed (the difference then grows through the purity pruning
+and the contradiction removal), and the DBSCAN radius comes from the
+axis-aligned bounding box (`stages/trace.py:1437-1440`). With the option:
+
+1. the z TRACE uses (PILOT's, jittered when that was the case) is **centred
+   and whitened**, `(z - mean) @ w` with `w` the symmetric inverse square root
+   of the covariance (ddof 1), so its covariance is the identity;
+2. it is rotated by the **standard orientation** (the centroid of the
+   instances where most algorithms are bad goes to 135 degrees; see
+   [Orientation](#orientation)), which fixes the rotation but not the
+   reflection;
+3. the **reflection** is fixed by the skewness of the coordinate along the
+   45-degree diagonal, `z @ (1, 1)/sqrt(2)`, which the mirror about the
+   135-degree line (the line of the bad centroid) negates: when it is positive
+   the frame is mirrored, so the value is never positive. A skewness within
+   1e-12 of zero is a tie: no mirror, `reflection.tie = true` and a warning in
+   `invariant_trace.warning`. The result is rounded to 8 decimals
+   (`decimals`), so that the floating-point noise of the map (about 1e-15)
+   never reaches TRACE's point-in-polygon counts, whose discrete decisions
+   (purity of an intersection, pruning of a triangle) it would otherwise flip;
+4. TRACE runs on that z with two changes (`isaspace.engine.InvariantTrace`,
+   everything else as `stages/trace.py`): the DBSCAN radius uses Daszykowski's
+   formula with the area of the **minimum-area bounding rectangle** instead of
+   the axis-aligned box (the same quantity in the frame that minimizes it;
+   invariant to isometries; on the regression page's space it is 1.8% smaller,
+   on its good footprints 5-14%), and every polygon is put in **canonical
+   form** (exteriors counter-clockwise, holes clockwise, rings starting at the
+   vertex farthest from the ring centroid, distances rounded to 12 decimals, a
+   tie keeping the first in ring order) before `simplify` and `triangulate`.
+
+Because instancespace's stage runner only accepts its own stages, the stock
+TRACE still runs on the same z and its output is replaced (`timings_s` has
+both `TRACE` and `TRACE_invariant`). The z TRACE used goes to
+`coordinates_trace.csv` and the footprints (`footprint_*.csv`,
+`footprint_performance.csv`, `footprint_space.csv`, `footprint_hard.csv`) are
+in its frame; `coordinates.csv` keeps PILOT's z and the post-hoc orientation
+only rotates `coordinates.csv`, the CLOISTER bounds and
+`projection_matrix.csv`. The interface draws the footprints over
+`coordinates_trace.csv`, as with jitter.
+
+Verified (`tests/test_invariant_trace.py`, `scripts/trace_invariant.py`): the
+summary is the same to 1e-9 under determinant-1 stretches, shears, rotations
+of 30, 90 and 180 degrees, a reflection and their compositions; without the
+option every one of them changes it. The option changes the footprints of
+the current configuration (on the regression page: good areas by 0.05 on
+average, up to 0.11), because the whitened frame is another frame.
+
+`run_info.json["invariant_trace"]`: `enabled`; `whitening` (`mean`, `matrix`,
+`rule`); `orientation` (`applied`, `angle_deg`, `n_instances_bad`,
+`gradient_r2`, `reason_not_applied`); `reflection` (`statistic`, `rule`,
+`value_before`, `value_after`, `applied`, `tie`); `trace` (`dbscan_radius`,
+`rings`, `replaces`); `warning`. With `--upstream-compat`,
+`upstream_compat.identical_to` is `null` and `not_identical_because` says why.
 
 ## Instance subsets
 

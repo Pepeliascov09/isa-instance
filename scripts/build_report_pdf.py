@@ -13,9 +13,9 @@ from pathlib import Path
 import markdown
 
 CSS = """
-@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
-body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 9.4pt;
-       line-height: 1.32; color: #0b0b0b; }
+@page { size: A4; margin: 14mm 15mm 14mm 15mm; }
+body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; font-size: 9.1pt;
+       line-height: 1.3; color: #0b0b0b; }
 h1 { font-size: 16pt; margin: 0 0 4pt 0; }
 h2 { font-size: 12pt; margin: 12pt 0 4pt 0; border-bottom: 1px solid #c3c2b7; padding-bottom: 2pt; }
 h3 { font-size: 10.5pt; margin: 8pt 0 3pt 0; }
@@ -51,7 +51,7 @@ def main(argv=None):
         page.goto(page_file.as_uri())
         page.wait_for_load_state("networkidle")
         page.pdf(path=str(out), format="A4", print_background=True,
-                 margin={"top": "16mm", "bottom": "16mm", "left": "15mm", "right": "15mm"})
+                 margin={"top": "14mm", "bottom": "14mm", "left": "15mm", "right": "15mm"})
         browser.close()
     page_file.unlink()
     print(out)

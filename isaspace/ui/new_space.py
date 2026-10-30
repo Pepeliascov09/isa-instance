@@ -91,6 +91,9 @@ class NewSpacePanel:
             name="Standard orientation: hard region at the top left", value=True)
         self.w_raw_boxcox = pn.widgets.Checkbox(
             name="Box-Cox of the raw performance (MATILDA's MATLAB code of 2020)", value=False)
+        self.w_invariant = pn.widgets.Checkbox(
+            name="Invariant TRACE: footprints independent of the projection's scale and shape",
+            value=False)
         self.advanced = pn.Card(
             self.w_k, pn.pane.Markdown(
                 f"_instancespace default: k = {K_DEFAULT}. With fewer surviving features "
@@ -107,6 +110,10 @@ class NewSpacePanel:
                 "the performance relative to the best algorithm when the threshold is relative. "
                 "On: Box-Cox of the raw values, as MATILDA's 2020 results. Needs values >= 0._",
                 width=width - 20),
+            self.w_invariant, pn.pane.Markdown(
+                "_Off by default. On: TRACE runs on the centred, whitened, oriented and "
+                "reflection-fixed coordinates, with an isotropic DBSCAN radius; the footprints "
+                "are drawn in that frame (coordinates_trace.csv)._", width=width - 20),
             title="Advanced options", collapsed=True, width=width, margin=(5, 0))
         self.time = pn.Column(**W)
         self.ranking = pn.pane.Markdown("", css_classes=["new-ranking"], **W)
@@ -336,7 +343,8 @@ class NewSpacePanel:
             meta, path, self.options(),
             on_stage=self._in_session(doc, self._on_stage),
             on_finish=self._in_session(doc, self._on_finish),
-            orient=bool(self.w_orient.value), raw_perf_boxcox=bool(self.w_raw_boxcox.value))
+            orient=bool(self.w_orient.value), raw_perf_boxcox=bool(self.w_raw_boxcox.value),
+            invariant_trace=bool(self.w_invariant.value))
         self.progress.value, self.progress.visible = 0, True
         self.status.object = f"Starting in `runs/{path.name}`…"
         if doc is not None and doc.session_context is not None:

@@ -178,6 +178,13 @@ With `selvars.fileidx` (a subset of the instances) the engine works around an
 instancespace 0.3.0 bug in `save_to_csv`; see
 [`docs/output_format.md`](docs/output_format.md#instance-subsets).
 
+`--invariant-trace` (also "Invariant TRACE" in the advanced options; off by
+default) runs TRACE on the centred, whitened, oriented and reflection-fixed
+coordinates with an isotropic DBSCAN radius and canonical polygon rings, so the
+footprints do not depend on the scale, shear, rotation or reflection of the
+projection; see [`docs/output_format.md`](docs/output_format.md#invariant-trace)
+and `scripts/trace_invariant.py`.
+
 ## Running ISA on a new metadata
 
 In the **New instance space** block of the sidebar:

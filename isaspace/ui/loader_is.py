@@ -25,7 +25,7 @@ What it does:
   features_table() with one row per received feature;
 - CLOISTER: bounds.csv and bounds_prunned.csv as Polygon;
 - coordinates.csv (the PILOT z) is what gets drawn; coordinates_trace.csv (the
-  z TRACE used, only when jitter was applied) is in `coordinates_trace`;
+  z TRACE used, only with jitter or the invariant TRACE) is in `coordinates_trace`;
 - the space and hard footprints, sifted_report, sifted_correlations,
   sifted_silhouette, pilot_r2, pythia_proba (pr0_sub and pr0_hat),
   pythia_confusion, pythia_selection, svm_table, run_info and run_options.
@@ -214,7 +214,7 @@ class IsResult:
     projection_matrix: pd.DataFrame  # rows z_1, z_2; columns = features
     bounds: Polygon | None           # CLOISTER, bounds.csv
     bounds_pruned: Polygon | None    # CLOISTER, bounds_prunned.csv
-    coordinates_trace: pd.DataFrame | None   # z_1, z_2 used by TRACE (only with jitter)
+    coordinates_trace: pd.DataFrame | None   # z_1, z_2 used by TRACE (jitter or invariant TRACE)
     sifted_report: pd.DataFrame
     sifted_correlations: pd.DataFrame  # feature, algorithm, rho, pval (long format)
     sifted_silhouette: pd.DataFrame  # k, silhouette, used, best
@@ -701,9 +701,10 @@ def load_is_output(dirpath, annotation_types=None) -> IsResult:
         coords_trace = _aligned(base, _read_by_row(path / "coordinates_trace.csv"),
                                 "coordinates_trace.csv")[["z_1", "z_2"]]
     jitter = bool(run_info.get("trace_robustness", {}).get("jitter_applied", False))
-    if jitter != (coords_trace is not None):
+    invariant = bool(run_info.get("invariant_trace", {}).get("enabled", False))
+    if (jitter or invariant) != (coords_trace is not None):
         raise ValueError("coordinates_trace.csv must exist if, and only if, "
-                         "run_info.json records jitter_applied")
+                         "run_info.json records jitter_applied or invariant_trace.enabled")
 
     special = run_info.get("special_footprints", {})
     fp_space = _special_footprint(path, "space", special.get("space", {}), pi)

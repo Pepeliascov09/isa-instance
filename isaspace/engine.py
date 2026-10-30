@@ -98,6 +98,27 @@ and the best algorithm are untouched. It enters at SIFTED through
 ``run_stage(SiftedStage, x=..., y=...)``. Recorded in
 ``run_info.json["perf_boxcox"]``.
 
+Invariant TRACE: ``invariant_trace=True`` (CLI ``--invariant-trace``; off by
+default) makes the footprints independent of the linear map PILOT happens to
+return. The legacy TRACE works in absolute units of z, so a map of
+determinant 1 (which keeps every area) changes the footprints, and two of its
+steps are not even invariant to isometries: the alpha-shape ring starts at a
+vertex that depends on the orientation and Douglas-Peucker ``simplify`` keeps
+the first vertex fixed, and the DBSCAN radius comes from the axis-aligned
+bounding box. With the option, the z TRACE uses is (1) centred and whitened
+(covariance = identity), (2) rotated by the standard orientation (the bad
+centroid at 135 degrees), (3) reflected about the 135-degree line when the
+skewness of the coordinate along the 45-degree diagonal is positive (so the
+sign is always non-positive; an exact zero is left as is and recorded), (4)
+rounded to 8 decimals, so that the floating-point noise of the map never
+reaches TRACE's point-in-polygon counts; and TRACE runs with the DBSCAN
+radius from the minimum-area bounding rectangle and the rings in canonical
+form (counter-clockwise, starting at the vertex farthest from the ring's
+centroid) before simplify and triangulate. That z
+goes to coordinates_trace.csv and the footprints are in its frame; the
+post-hoc orientation only touches coordinates.csv and the CLOISTER bounds.
+Recorded in ``run_info.json["invariant_trace"]``.
+
 Instance subsets: with ``selvars.fileidx`` (or small scale, or density),
 instancespace 0.3.0's PRELIM keeps a subset of the instances but
 Model.data.inst_labels keeps every metadata label, and save_to_csv fails. The
@@ -131,9 +152,13 @@ import pandas as pd
 from loguru import logger
 from scipy import optimize, stats
 from scipy.spatial import cKDTree
+from shapely.geometry import MultiPoint, MultiPolygon, Polygon
+from shapely.geometry.polygon import orient as orient_polygon
+from shapely.ops import triangulate
 
 from instancespace import InstanceSpace
 from instancespace.data import metadata as is_metadata
+from instancespace.data.model import Footprint, TraceOut, pointwise_covers
 from instancespace.data.options import InstanceSpaceOptions
 from instancespace.stages.cloister import CloisterStage
 from instancespace.stages.pilot import PilotStage
@@ -142,6 +167,7 @@ from instancespace.stages.preprocessing import PreprocessingStage
 from instancespace.stages.pythia import PythiaStage
 from instancespace.stages.sifted import SiftedStage
 from instancespace.stages.trace import TraceStage
+from instancespace.utils.alpha_shape import legacy_alpha_shape
 
 from isaspace.ui.loader_is import declared_type_errors
 from isaspace.ui.runner import PREFIX
@@ -405,6 +431,154 @@ def _align_instance_subset(model, prelim_out, selvars):
                   "before writing",
     })
     return model, record
+
+
+# --------------------------------------------------------------------------- #
+# invariant TRACE
+# --------------------------------------------------------------------------- #
+MIRROR_135 = np.array([[0.0, -1.0], [-1.0, 0.0]])     # reflection about the 135-degree line
+DIAGONAL_45 = np.array([1.0, 1.0]) / np.sqrt(2.0)
+REFLECTION_TIE = 1e-12
+RING_DECIMALS = 12
+FRAME_DECIMALS = 8      # the invariant z is rounded: the map's float noise (~1e-15)
+                        # must not reach TRACE's point-in-polygon counts
+
+
+def whitening(z):
+    """(mean, w) with (z - mean) @ w of covariance identity; w the symmetric
+    inverse square root of the covariance (ddof 1)."""
+    z = np.asarray(z, dtype=float)
+    mean = z.mean(axis=0)
+    vals, vecs = np.linalg.eigh(np.cov(z - mean, rowvar=False))
+    if np.any(vals <= 0):
+        raise ValueError("invariant_trace: the projection is degenerate (singular covariance)")
+    return mean, vecs @ np.diag(vals ** -0.5) @ vecs.T
+
+
+def invariant_frame(z, y_bin):
+    """z centred, whitened, in the standard orientation and with the reflection
+    fixed by the sign of the skewness along the 45-degree diagonal (see
+    "Invariant TRACE" in the module docstring). Returns (z, record)."""
+    mean, w = whitening(z)
+    zw = (np.asarray(z, dtype=float) - mean) @ w
+    rot, orient_info = orientation(zw, y_bin)
+    zo = rotate(zw, rot) if rot is not None else zw
+    skew = float(stats.skew(zo @ DIAGONAL_45))
+    reflected = skew > REFLECTION_TIE
+    tie = abs(skew) <= REFLECTION_TIE
+    z_out = np.round(rotate(zo, MIRROR_135) if reflected else zo, FRAME_DECIMALS)
+    record = {
+        "decimals": FRAME_DECIMALS,
+        "whitening": {"mean": mean.tolist(), "matrix": w.tolist(),
+                      "rule": "(z - mean) @ w, w the symmetric inverse square root of the "
+                              "covariance (ddof 1): covariance of the result = identity"},
+        "orientation": {k: orient_info.get(k) for k in ("applied", "angle_deg", "n_instances_bad",
+                                                        "gradient_r2", "reason_not_applied")},
+        "reflection": {
+            "statistic": "skewness of z @ (1, 1)/sqrt(2) after the orientation (odd under the "
+                         "mirror about the 135-degree line, which keeps the bad centroid)",
+            "rule": f"mirror when the skewness > {REFLECTION_TIE}, so that it is never positive; "
+                    f"|skewness| <= {REFLECTION_TIE} is a tie: no mirror, recorded",
+            "value_before": skew, "value_after": float(stats.skew(z_out @ DIAGONAL_45)),
+            "applied": bool(reflected), "tie": bool(tie),
+        },
+        "warning": ("reflection undetermined: the skewness along the diagonal is zero"
+                    if tie else None),
+    }
+    return z_out, record
+
+
+def _canonical_ring(coords):
+    """Closed ring starting at the vertex farthest from the ring's centroid
+    (distances rounded to RING_DECIMALS; a tie keeps the first in ring order)."""
+    pts = np.asarray(coords, dtype=float)[:-1]
+    if len(pts) == 0:
+        return np.asarray(coords, dtype=float)
+    d = np.round(np.linalg.norm(pts - pts.mean(axis=0), axis=1), RING_DECIMALS)
+    pts = np.roll(pts, -int(np.argmax(d)), axis=0)
+    return np.vstack([pts, pts[:1]])
+
+
+def canonical_polygon(geom):
+    """Same geometry with every exterior counter-clockwise, every hole clockwise
+    and every ring starting at its canonical vertex, so that operations that
+    depend on the vertex order (simplify, triangulate) do not depend on the
+    orientation of the plane."""
+    if geom is None or geom.is_empty:
+        return geom
+    parts = geom.geoms if isinstance(geom, MultiPolygon) else [geom]
+    out = []
+    for part in parts:
+        if part.is_empty:
+            continue
+        part = orient_polygon(part, 1.0)
+        out.append(Polygon(_canonical_ring(part.exterior.coords),
+                           [_canonical_ring(h.coords) for h in part.interiors]))
+    if not out:
+        return Polygon()
+    return out[0] if len(out) == 1 else MultiPolygon(out)
+
+
+def isotropic_epsilon(x, k):
+    """Daszykowski's DBSCAN radius with the minimum-area bounding rectangle of
+    the points in place of the axis-aligned bounding box (the same quantity, in
+    the frame that minimizes it): invariant to rotations and reflections.
+    Falls back to the stock radius when the rectangle is degenerate."""
+    x = np.asarray(x, dtype=float)
+    hull = MultiPoint(x).convex_hull
+    area = hull.minimum_rotated_rectangle.area if hull.geom_type == "Polygon" else 0.0
+    if area <= 0:
+        return float(TraceStage.epsilon(x, k))
+    m, n = x.shape
+    from scipy.special import gamma
+    return float((area * k * gamma(0.5 * n + 1) / (m * np.sqrt(np.pi ** n))) ** (1.0 / n))
+
+
+class InvariantTrace(TraceStage):
+    """Legacy TRACE whose DBSCAN radius is isotropic and whose polygons are in
+    canonical form before simplify and triangulate (stages/trace.py:1311-1328
+    and :1414-1416 otherwise unchanged)."""
+
+    POLYGON_MIN_POINTS = 3
+    ALPHA = 2.15
+    SIMPLIFY_TOLERANCE = 0.05
+
+    def run_dbscan(self, y_bin, data):          # noqa: D102 (same contract as TraceStage)
+        nn = int(max(min(np.ceil(np.sum(y_bin) / 20), 50), 3))
+        return TraceStage.dbscan(data, nn, isotropic_epsilon(data, nn))
+
+    def fit_poly(self, polydata, y_bin):        # noqa: D102
+        if polydata.shape[0] < self.POLYGON_MIN_POINTS:
+            return None
+        polygon = canonical_polygon(legacy_alpha_shape(polydata, self.ALPHA))
+        polygon = canonical_polygon(polygon.simplify(self.SIMPLIFY_TOLERANCE))
+        if not np.all(y_bin):
+            if polygon.is_empty:
+                return None
+            for piece in triangulate(polygon):
+                elements = np.sum(pointwise_covers(piece.convex_hull, self.z))
+                good_elements = np.sum(pointwise_covers(piece.convex_hull, self.z[y_bin]))
+                if elements == 0 or (good_elements / elements) < self.opts.purity:
+                    polygon = polygon.difference(piece)
+        return polygon
+
+
+def invariant_trace_footprints(z, y_bin, p, beta, algo_labels, opts, y_hat=None, selection0=None):
+    """TRACE's footprints with InvariantTrace on z (already in the invariant
+    frame); the labels follow trace.use_sim as in TraceStage._run. Returns a
+    TraceOut (space, good, best, hard, summary)."""
+    z = np.asarray(z, dtype=float)
+    if opts.trace.use_sim:
+        labels, portfolio = np.asarray(y_hat, dtype=bool), np.asarray(selection0, dtype=int)
+    else:
+        labels = np.asarray(y_bin, dtype=bool)
+        portfolio = TraceStage._experimental_portfolio_indices(          # noqa: SLF001
+            np.asarray(p), n_instances=z.shape[0], n_algorithms=labels.shape[1])
+    stage = InvariantTrace(z, labels, portfolio, np.asarray(beta, dtype=bool), list(algo_labels),
+                           opts.trace, opts.parallel, opts.general)
+    out = stage._trace_legacy()                                          # noqa: SLF001
+    return TraceOut(space=out.space, good=list(out.good), best=list(out.best), hard=out.hard,
+                    summary=out.trace_summary)
 
 
 def _fix_near_duplicates(z, labels, apply):
@@ -796,13 +970,17 @@ def orientation(z, y_bin):
     return rot, record
 
 
-def _rotate_outputs(outdir, rot, projection=None):
+def _rotate_outputs(outdir, rot, projection=None, skip_trace_frame=False):
     """Rewrite the z_1, z_2 columns of the geometric outputs rotated by `rot`,
     and projection_matrix.csv as rot @ A (A at full precision from the Model
-    when given, rounded to 4 decimals like instancespace's save_to_csv)."""
-    files = [outdir / f for f in ROTATED_FILES if (outdir / f).is_file()]
-    for pattern in ROTATED_PATTERNS:
-        files += sorted(outdir.glob(pattern))
+    when given, rounded to 4 decimals like instancespace's save_to_csv). With
+    `skip_trace_frame` (invariant TRACE) coordinates_trace.csv and the
+    footprints stay in their own, already oriented, frame."""
+    files = [outdir / f for f in ROTATED_FILES if (outdir / f).is_file()
+             and not (skip_trace_frame and f == "coordinates_trace.csv")]
+    if not skip_trace_frame:
+        for pattern in ROTATED_PATTERNS:
+            files += sorted(outdir.glob(pattern))
     for path in files:
         df = pd.read_csv(path, dtype=str, keep_default_na=False)
         z = df[["z_1", "z_2"]].astype(float).to_numpy()
@@ -988,7 +1166,7 @@ def _footprint_files(outdir, algo_labels):
 # --------------------------------------------------------------------------- #
 def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
                       fix_near_duplicates=True, orient=True, upstream_compat=False,
-                      preproc=None, raw_perf_boxcox=False):
+                      preproc=None, raw_perf_boxcox=False, invariant_trace=False):
     """Run instancespace on `metadata_path` and write the folder `outdir`.
 
     Parameters
@@ -1017,6 +1195,10 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
     raw_perf_boxcox : Box-Cox of the raw performance instead of the relative one
         (see "Raw-performance Box-Cox" in the module docstring); needs
         auto.preproc and norm.flag, and excludes `preproc`.
+    invariant_trace : footprints independent of the linear map of the
+        projection (see "Invariant TRACE" in the module docstring): TRACE runs
+        on the whitened, oriented, reflection-fixed z with the isotropic DBSCAN
+        radius and canonical rings; that z goes to coordinates_trace.csv.
 
     Returns the dict written to run_info.json. A failing stage becomes a
     RuntimeError naming the stage; the output folder is only touched after
@@ -1059,6 +1241,7 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             z_fixed = z_pilot = preproc_xy = prelim_out = preprocessing_out = None
+            invariant_info = {"enabled": False}
             for name, stage in STAGES:
                 if progress is not None:
                     progress(name)
@@ -1110,12 +1293,35 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
                     if upstream_compat and "reason_no_jitter" in robustness:
                         robustness["reason_no_jitter"] = "upstream_compat"
                     timings["near_duplicate_check"] = round(time.perf_counter() - t0, 3)
+                    if invariant_trace:
+                        # the z TRACE uses (coordinates_trace.csv): PILOT's z, jittered
+                        # if that was the case, in the invariant frame
+                        z_fixed, invariant_info = invariant_frame(
+                            z_pilot if z_fixed is None else z_fixed,
+                            np.asarray(prelim_out.y_bin, dtype=bool))
+                        invariant_info["enabled"] = True
             model = isp.model
     finally:
         logger.remove(sink)
         isp.close()
     timings["build_total"] = round(time.perf_counter() - t_start, 3)
     model, subset_info = _align_instance_subset(model, prelim_out, opts.selvars)
+    if invariant_trace:
+        # the stock TRACE ran on the same z (the stage runner only accepts its own
+        # stages); its footprints are replaced by InvariantTrace's
+        t0 = time.perf_counter()
+        trace_out = invariant_trace_footprints(
+            z_fixed, model.data.y_bin, model.data.p, model.data.beta, model.data.algo_labels, opts,
+            y_hat=getattr(model.pythia, "y_hat", None), selection0=getattr(model.pythia, "selection0", None))
+        model = dataclasses.replace(model, trace=trace_out)
+        timings["TRACE_invariant"] = round(time.perf_counter() - t0, 3)
+        invariant_info["trace"] = {
+            "dbscan_radius": "Daszykowski's formula with the area of the minimum-area bounding "
+                             "rectangle instead of the axis-aligned bounding box",
+            "rings": "counter-clockwise, starting at the vertex farthest from the ring centroid, "
+                     "before simplify and triangulate",
+            "replaces": "the stock TRACE output of the same z (summary, footprints, space, hard)",
+        }
 
     # ------------------------------------------------------------- writing
     t0 = time.perf_counter()
@@ -1151,7 +1357,8 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
     orient_info["enabled"] = bool(orient)
     if orient and rot is not None:
         pilot_a = getattr(model.pilot, "a", None)
-        orient_info["rotated_files"] = _rotate_outputs(outdir, rot, pilot_a)
+        orient_info["rotated_files"] = _rotate_outputs(outdir, rot, pilot_a,
+                                                       skip_trace_frame=invariant_trace)
     else:
         orient_info.update({"applied": False, "rotated_files": []})
         if not orient:
@@ -1190,15 +1397,18 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
             "identical_to": ("InstanceSpace(metadata, options).build() + Model.save_to_csv "
                              "of instancespace, for every file save_to_csv writes"
                              if upstream_compat and preproc is None and not raw_perf_boxcox
-                             else None),
+                             and not invariant_trace else None),
             "options_base": "instancespace defaults" if upstream_compat else "DEFAULT_OPTIONS",
             **({"not_identical_because": f"preproc {preproc} replaces x and y before SIFTED"}
                if upstream_compat and preproc is not None else {}),
             **({"not_identical_because": "raw_perf_boxcox replaces y before SIFTED"}
                if upstream_compat and raw_perf_boxcox else {}),
+            **({"not_identical_because": "invariant_trace replaces the z TRACE uses and TRACE itself"}
+               if upstream_compat and invariant_trace else {}),
         },
         "preproc": preproc_info,
         "perf_boxcox": perf_boxcox_info,
+        "invariant_trace": invariant_info,
         "files": sorted({p.name for p in _engine_files(outdir)} | {"run_info.json"}),
         "warnings": warns,
         "instancespace_warnings": list(dict.fromkeys(is_warnings)),
@@ -1220,6 +1430,7 @@ def main(argv=None):
 
     python -m isaspace.engine --metadata M.csv --outdir FOLDER [--options JSON] [--no-orient]
                               [--upstream-compat] [--preproc paper-mlc2018] [--raw-perf-boxcox]
+                              [--invariant-trace]
     """
     parser = argparse.ArgumentParser(description="Run instancespace on a metadata.csv")
     parser.add_argument("--metadata", required=True)
@@ -1238,6 +1449,9 @@ def main(argv=None):
     parser.add_argument("--raw-perf-boxcox", action="store_true",
                         help="Box-Cox of the raw performance instead of the relative one, as "
                              "MATILDA's MATLAB code of 2020 (off by default)")
+    parser.add_argument("--invariant-trace", action="store_true",
+                        help="footprints independent of the linear map of the projection: TRACE "
+                             "on the whitened, oriented, reflection-fixed z (off by default)")
     args = parser.parse_args(argv)
     logger.remove()
     logger.add(sys.stderr, level="INFO")
@@ -1249,7 +1463,8 @@ def main(argv=None):
         run_instancespace(args.metadata, args.outdir, options=json.loads(args.options),
                           progress=lambda stage: signal(f"stage {stage}"),
                           orient=not args.no_orient, upstream_compat=args.upstream_compat,
-                          preproc=args.preproc, raw_perf_boxcox=args.raw_perf_boxcox)
+                          preproc=args.preproc, raw_perf_boxcox=args.raw_perf_boxcox,
+                          invariant_trace=args.invariant_trace)
     except Exception as exc:  # noqa: BLE001 -- the message goes to the UI
         traceback.print_exc()
         signal("error " + f"{type(exc).__name__}: {exc}".replace("\n", " "))
