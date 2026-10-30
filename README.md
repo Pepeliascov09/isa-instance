@@ -158,6 +158,26 @@ reproduction of that paper:
 .venv-isa/bin/python scripts/compare_matilda.py                             # + MATILDA's output/, when present
 ```
 
+`--raw-perf-boxcox` (also "Box-Cox of the raw performance" in the interface's
+advanced options; off by default) normalizes the raw performance, as MATILDA's
+MATLAB code of 2020, instead of the performance relative to the best
+algorithm; see
+[`docs/output_format.md`](docs/output_format.md#raw-performance-box-cox-matlab-2020).
+The validation against MATILDA's regression page
+(`reference/matilda/regression/`, summary in `reports/regression/resumo.pdf`):
+
+```bash
+.venv-isa/bin/python scripts/parse_matilda_regression.py              # reference tables and checks
+.venv-isa/bin/python scripts/run_regression_matilda.py [--raw-perf-boxcox]
+.venv-isa/bin/python scripts/compare_matilda.py --no-paper \
+    --matilda reference/matilda/regression/matilda_output/instancespace-data \
+    --runs runs/regression_matilda_compat
+```
+
+With `selvars.fileidx` (a subset of the instances) the engine works around an
+instancespace 0.3.0 bug in `save_to_csv`; see
+[`docs/output_format.md`](docs/output_format.md#instance-subsets).
+
 ## Running ISA on a new metadata
 
 In the **New instance space** block of the sidebar:

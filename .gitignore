@@ -32,3 +32,6 @@ desktop.ini
 # (unzip -n instancespace-data.zip -d matilda_output/instancespace-data)
 reference/matilda/regression/instancespace-data.zip
 reference/matilda/regression/matilda_output/
+
+# clone of github.com/andremun/InstanceSpace (MATLAB), read for the regression validation
+reference/matilda/matlab_src/

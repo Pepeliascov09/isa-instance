@@ -85,6 +85,25 @@ algorithm_process.csv are the transformed matrices). Recorded in
 ``run_info.json["preproc"]``. With ``upstream_compat`` the files are no longer
 those of plain instancespace, and ``run_info.json["upstream_compat"]`` says so.
 
+Raw-performance Box-Cox (MATLAB 2020): ``raw_perf_boxcox=True`` (CLI
+``--raw-perf-boxcox``; off by default) replaces the performance matrix that
+PILOT, SIFTED, PYTHIA and CLOISTER use (algorithm_process.csv) by the Box-Cox
+and z-score of the RAW performance, as MATILDA's MATLAB code of 2020 does,
+instead of instancespace's Box-Cox of the relative performance (algo/best - 1
+or 1 - algo/best when ``perf.abs_perf`` is false). Zeros become eps, there is
+no shift, lambda maximizes the Box-Cox log-likelihood per algorithm (fmin
+from 0), and the z-score uses ddof=1; all fitted on every metadata instance
+before PRELIM's subset, like instancespace's own normalization. y_bin, beta
+and the best algorithm are untouched. It enters at SIFTED through
+``run_stage(SiftedStage, x=..., y=...)``. Recorded in
+``run_info.json["perf_boxcox"]``.
+
+Instance subsets: with ``selvars.fileidx`` (or small scale, or density),
+instancespace 0.3.0's PRELIM keeps a subset of the instances but
+Model.data.inst_labels keeps every metadata label, and save_to_csv fails. The
+engine replaces the labels (and the sources) by PRELIM's before writing and
+records it in ``run_info.json["instance_subset"]``.
+
 Command line (used by the UI, isaspace.ui.runner, to run the engine in a
 subprocess): see ``main``.
 
@@ -110,6 +129,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from loguru import logger
+from scipy import optimize, stats
 from scipy.spatial import cKDTree
 
 from instancespace import InstanceSpace
@@ -327,6 +347,64 @@ def _close_pairs(z, threshold):
 def _min_distance(z):
     d, _ = cKDTree(z).query(z, k=2)
     return float(np.min(d[:, 1]))
+
+
+def _subset_selection(selvars):
+    """Which subset PRELIM keeps, in PRELIM's own order of precedence
+    (stages/prelim.py, PrelimStage._filter); None: every instance."""
+    if selvars.small_scale_flag:
+        return "small_scale"
+    if selvars.file_idx_flag:
+        return "fileidx"
+    if selvars.density_flag:
+        return "density"
+    return None
+
+
+def _subset_labels(labels, x, prelim_out):
+    """`labels` if they match the rows of `x`, else PRELIM's subset labels."""
+    n = int(np.asarray(x).shape[0])
+    if len(labels) == n:
+        return labels
+    kept = getattr(prelim_out, "instlabels", None)
+    if kept is None or len(kept) != n:
+        raise RuntimeError(f"{len(labels)} instance labels for {n} rows, and PRELIM's "
+                           "labels do not match either")
+    return kept
+
+
+def _align_instance_subset(model, prelim_out, selvars):
+    """Model whose data.inst_labels (and data.s) are those of the instances PRELIM kept.
+
+    instancespace 0.3.0: when PRELIM keeps a subset of the instances
+    (selvars.fileidx, small scale or density), PrelimOutput names the subset's
+    labels ``instlabels``, so the stage runner keeps PREPROCESSING's
+    ``inst_labels`` and Model.data lists every metadata row against the
+    subset's x, y and z; Model.save_to_csv then fails. The labels (and the
+    sources, when they do not match either) are replaced by PRELIM's before
+    anything is written. Returns (model, record for run_info["instance_subset"]).
+    """
+    data = model.data
+    n = int(np.asarray(data.x).shape[0])
+    record = {"selection": _subset_selection(selvars), "n_labels_before": int(len(data.inst_labels)),
+              "n_instances": n, "labels_filtered": False}
+    if len(data.inst_labels) == n:
+        return model, record
+    labels = _subset_labels(data.inst_labels, data.x, prelim_out)
+    sources = data.s
+    if sources is not None and len(sources) != n:
+        sources = getattr(prelim_out, "s", None)
+        if sources is None or len(sources) != n:
+            raise RuntimeError(f"{len(data.s)} instance sources for {n} rows, and PRELIM's "
+                               "sources do not match either")
+    model = dataclasses.replace(model, data=dataclasses.replace(data, inst_labels=labels, s=sources))
+    record.update({
+        "labels_filtered": True,
+        "reason": "instancespace 0.3.0 keeps every metadata label in Model.data.inst_labels "
+                  "when PRELIM keeps a subset (PrelimOutput.instlabels); replaced by PRELIM's "
+                  "before writing",
+    })
+    return model, record
 
 
 def _fix_near_duplicates(z, labels, apply):
@@ -807,6 +885,42 @@ def preproc_paper_mlc2018(x, y, feat_labels):
 PREPROC_MODES = {"paper-mlc2018": preproc_paper_mlc2018}
 
 
+def boxcox_raw_performance(y):
+    """Box-Cox and z-score of the raw performance, as MATILDA's MATLAB PRELIM of 2020.
+
+    Zeros become eps and there is no shift; lambda per column maximizes the
+    Box-Cox log-likelihood (Nelder-Mead from 0, as instancespace's
+    boxcox_fmin and MATLAB's fminsearch); the z-score uses ddof=1. NaN cells
+    stay NaN. Returns (normalized y, record for run_info["perf_boxcox"]).
+    """
+    y = np.array(y, dtype=float)
+    if np.any(y < 0):
+        raise ValueError("raw_perf_boxcox: the Box-Cox of the raw performance needs values >= 0")
+    eps = np.finfo(float).eps
+    zeros = y == 0
+    y[zeros] = eps
+    out = np.full_like(y, np.nan)
+    lambdas, mus, sigmas = [], [], []
+    for j in range(y.shape[1]):
+        valid = ~np.isnan(y[:, j])
+        col = y[valid, j]
+        lam = float(optimize.fmin(lambda v, c=col: -stats.boxcox_llf(v[0], c), 0.0, disp=False)[0])
+        transformed = stats.boxcox(col, lam)
+        mu, sigma = float(np.mean(transformed)), float(np.std(transformed, ddof=1))
+        out[valid, j] = (transformed - mu) / sigma
+        lambdas.append(lam)
+        mus.append(mu)
+        sigmas.append(sigma)
+    record = {
+        "mode": "raw (MATLAB 2020)",
+        "rule": "zscore(boxcox(algo_*, lambda)) with algo_* == 0 replaced by eps, no shift",
+        "zeros_replaced_by_eps": int(zeros.sum()),
+        "fitted_on_instances": int(y.shape[0]),
+        "lambda": lambdas, "mu": mus, "sigma": sigmas,
+    }
+    return out, record
+
+
 # --------------------------------------------------------------------------- #
 # output folder
 # --------------------------------------------------------------------------- #
@@ -874,7 +988,7 @@ def _footprint_files(outdir, algo_labels):
 # --------------------------------------------------------------------------- #
 def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
                       fix_near_duplicates=True, orient=True, upstream_compat=False,
-                      preproc=None):
+                      preproc=None, raw_perf_boxcox=False):
     """Run instancespace on `metadata_path` and write the folder `outdir`.
 
     Parameters
@@ -900,6 +1014,9 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
     preproc : None (instancespace's PRELIM) or a key of PREPROC_MODES
         ("paper-mlc2018"; see "Paper preprocessing" in the module docstring);
         forces auto.preproc=False.
+    raw_perf_boxcox : Box-Cox of the raw performance instead of the relative one
+        (see "Raw-performance Box-Cox" in the module docstring); needs
+        auto.preproc and norm.flag, and excludes `preproc`.
 
     Returns the dict written to run_info.json. A failing stage becomes a
     RuntimeError naming the stage; the output folder is only touched after
@@ -913,6 +1030,12 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
     if upstream_compat:
         fix_near_duplicates = orient = False
     preproc_info = {"mode": None}
+    perf_boxcox_info = {"mode": "instancespace"}
+    if raw_perf_boxcox:
+        if preproc is not None:
+            raise ValueError("raw_perf_boxcox and preproc both replace the performance matrix")
+        if not (opts.auto.preproc and opts.norm.flag):
+            raise ValueError("raw_perf_boxcox needs auto.preproc and norm.flag")
     if preproc is not None:
         if preproc not in PREPROC_MODES:
             raise ValueError(f"unknown preproc {preproc!r}; options: {sorted(PREPROC_MODES)}")
@@ -935,7 +1058,7 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
     try:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
-            z_fixed = z_pilot = preproc_xy = None
+            z_fixed = z_pilot = preproc_xy = prelim_out = preprocessing_out = None
             for name, stage in STAGES:
                 if progress is not None:
                     progress(name)
@@ -948,7 +1071,21 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
                 except Exception as exc:
                     raise RuntimeError(f"instancespace failed in stage {name}: {exc}") from exc
                 timings[name] = round(time.perf_counter() - t0, 3)
+                if name == "PRELIM":
+                    prelim_out = out
+                if name == "PRELIM" and raw_perf_boxcox:
+                    # fitted on every metadata instance, then PRELIM's subset
+                    y_all, perf_boxcox_info = boxcox_raw_performance(preprocessing_out.y)
+                    kept = _subset_labels(preprocessing_out.inst_labels, out.x, out)
+                    rows = pd.Index([str(v) for v in preprocessing_out.inst_labels]).get_indexer(
+                        [str(v) for v in kept])
+                    if np.any(rows < 0):
+                        raise RuntimeError("raw_perf_boxcox: PRELIM kept unknown instances")
+                    preproc_xy = (np.asarray(out.x, dtype=float), y_all[rows])
+                    perf_boxcox_info["applied_to"] = (
+                        "y entering SIFTED (run_stage(SiftedStage, x=..., y=...)), with PRELIM's x")
                 if name == "PREPROCESSING":
+                    preprocessing_out = out
                     feats_pre = [str(f) for f in out.feat_labels]
                 elif name == "PRELIM" and preproc is not None:
                     # auto.preproc=False: no clipping or Box-Cox of x (y is replaced
@@ -962,8 +1099,10 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
                         "x and y entering SIFTED (run_stage(SiftedStage, x=..., y=...)); "
                         "PRELIM's y_bin, beta and best algorithm come from the raw error rates")
                 elif name == "SIFTED":
-                    # labels aligned with the rows of x (and of the PILOT z)
-                    labels_z = [str(x) for x in out.inst_labels]
+                    # labels aligned with the rows of x (and of the PILOT z); with a
+                    # subset of the instances SIFTED passes every metadata label on
+                    # (see _align_instance_subset), PRELIM has the subset's
+                    labels_z = [str(x) for x in _subset_labels(out.inst_labels, out.x, prelim_out)]
                 elif name == "PILOT":
                     z_pilot = np.array(out.z, dtype=float)
                     t0 = time.perf_counter()
@@ -976,6 +1115,7 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
         logger.remove(sink)
         isp.close()
     timings["build_total"] = round(time.perf_counter() - t_start, 3)
+    model, subset_info = _align_instance_subset(model, prelim_out, opts.selvars)
 
     # ------------------------------------------------------------- writing
     t0 = time.perf_counter()
@@ -1028,6 +1168,7 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
         "input_metadata": str(metadata_path.resolve()),
         "n_instances_input": int(len(meta.instance_labels)),
         "n_instances": int(len(model.data.inst_labels)),
+        "instance_subset": subset_info,
         "n_features_input": len(feats_input),
         "n_features_selected": len(model.data.feat_labels),
         "algorithms": [str(a) for a in model.data.algo_labels],
@@ -1048,12 +1189,16 @@ def run_instancespace(metadata_path, outdir, options=None, progress=None, *,
             "enabled": bool(upstream_compat),
             "identical_to": ("InstanceSpace(metadata, options).build() + Model.save_to_csv "
                              "of instancespace, for every file save_to_csv writes"
-                             if upstream_compat and preproc is None else None),
+                             if upstream_compat and preproc is None and not raw_perf_boxcox
+                             else None),
             "options_base": "instancespace defaults" if upstream_compat else "DEFAULT_OPTIONS",
             **({"not_identical_because": f"preproc {preproc} replaces x and y before SIFTED"}
                if upstream_compat and preproc is not None else {}),
+            **({"not_identical_because": "raw_perf_boxcox replaces y before SIFTED"}
+               if upstream_compat and raw_perf_boxcox else {}),
         },
         "preproc": preproc_info,
+        "perf_boxcox": perf_boxcox_info,
         "files": sorted({p.name for p in _engine_files(outdir)} | {"run_info.json"}),
         "warnings": warns,
         "instancespace_warnings": list(dict.fromkeys(is_warnings)),
@@ -1074,7 +1219,7 @@ def main(argv=None):
     (exit code 1); everything else is log.
 
     python -m isaspace.engine --metadata M.csv --outdir FOLDER [--options JSON] [--no-orient]
-                              [--upstream-compat] [--preproc paper-mlc2018]
+                              [--upstream-compat] [--preproc paper-mlc2018] [--raw-perf-boxcox]
     """
     parser = argparse.ArgumentParser(description="Run instancespace on a metadata.csv")
     parser.add_argument("--metadata", required=True)
@@ -1090,6 +1235,9 @@ def main(argv=None):
     parser.add_argument("--preproc", choices=sorted(PREPROC_MODES), default=None,
                         help="replace PRELIM's automatic normalization by a paper's exact "
                              "preprocessing (forces auto.preproc=false); not used by the UI")
+    parser.add_argument("--raw-perf-boxcox", action="store_true",
+                        help="Box-Cox of the raw performance instead of the relative one, as "
+                             "MATILDA's MATLAB code of 2020 (off by default)")
     args = parser.parse_args(argv)
     logger.remove()
     logger.add(sys.stderr, level="INFO")
@@ -1101,7 +1249,7 @@ def main(argv=None):
         run_instancespace(args.metadata, args.outdir, options=json.loads(args.options),
                           progress=lambda stage: signal(f"stage {stage}"),
                           orient=not args.no_orient, upstream_compat=args.upstream_compat,
-                          preproc=args.preproc)
+                          preproc=args.preproc, raw_perf_boxcox=args.raw_perf_boxcox)
     except Exception as exc:  # noqa: BLE001 -- the message goes to the UI
         traceback.print_exc()
         signal("error " + f"{type(exc).__name__}: {exc}".replace("\n", " "))

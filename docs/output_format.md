@@ -38,8 +38,9 @@ has another format and does not follow this contract.
   (`dtype={"Row": str}`): the label `"1"` is not the integer 1. All
   per-instance files have the same rows, in the same order (the metadata's).
   With the default options, every metadata instance appears; if
-  `selvars.small_scale_flag` or `selvars.density_flag` are turned on, it is a
-  subset (`run_info.n_instances` < `n_instances_input`).
+  `selvars.small_scale_flag`, `selvars.file_idx_flag` or `selvars.density_flag`
+  are turned on, it is a subset (`run_info.n_instances` < `n_instances_input`;
+  see [Instance subsets](#instance-subsets)).
 - **Booleans** are written as `True` / `False`.
 - **Empty field** means missing (NaN, or `None` for names).
 - **Names** of algorithms and features come without the `algo_` / `feature_`
@@ -96,6 +97,7 @@ JSON object.
 | `instancespace_version`, `python` | str | versions used |
 | `input_metadata` | str | absolute path of the metadata read |
 | `n_instances_input`, `n_instances` | int | metadata rows and rows in the per-instance files |
+| `instance_subset` | dict | `{"selection", "n_labels_before", "n_instances", "labels_filtered"}`, plus `reason` when the labels were filtered; see [Instance subsets](#instance-subsets) |
 | `n_features_input`, `n_features_selected` | int | metadata features and features chosen by SIFTED |
 | `algorithms` | list[str] | canonical algorithm order |
 | `has_source` | bool | whether the metadata had a `source` column |
@@ -105,6 +107,7 @@ JSON object.
 | `orientation` | dict | the standard rotation of the geometric outputs; see [Orientation](#orientation) |
 | `upstream_compat` | dict | `{"enabled", "identical_to", "options_base"}`, plus `not_identical_because` when `preproc` is on; see [Upstream compatibility](#upstream-compatibility) |
 | `preproc` | dict | `{"mode": null}` (instancespace's PRELIM), or the paper preprocessing that replaced it; see [Paper preprocessing](#paper-preprocessing) |
+| `perf_boxcox` | dict | `{"mode": "instancespace"}`, or the raw-performance Box-Cox that replaced PRELIM's; see [Raw-performance Box-Cox](#raw-performance-box-cox-matlab-2020) |
 | `timings_s` | dict | seconds per stage (`PREPROCESSING` … `TRACE`), plus `near_duplicate_check`, `build_total` and `writing` |
 | `trace_robustness` | dict | see below |
 | `footprint_files` | dict | `{algo: {"good": file or null, "best": file or null}}`; see TRACE |
@@ -356,6 +359,57 @@ the `save_to_csv` files are no longer those of plain instancespace:
 `upstream_compat.identical_to` is `null` and
 `upstream_compat.not_identical_because` says why.
 
+## Raw-performance Box-Cox (MATLAB 2020)
+
+`python -m isaspace.engine ... --raw-perf-boxcox` (`raw_perf_boxcox=True`;
+off by default; in the interface, "Box-Cox of the raw performance" in the
+advanced options) replaces the performance matrix PILOT, SIFTED, PYTHIA and
+CLOISTER use (`algorithm_process.csv`) by the Box-Cox and z-score of the
+**raw** performance, as MATILDA's MATLAB code of 2020 does:
+
+- `algo_*` equal to 0 become eps (2.2e-16); there is no shift, so the values
+  must be >= 0 (a negative value is an error);
+- lambda per algorithm maximizes the Box-Cox log-likelihood (Nelder-Mead from
+  0, as instancespace and MATLAB's `fminsearch`);
+- z-score with ddof = 1;
+- fitted on every metadata instance, before PRELIM's subset (as instancespace's
+  own normalization).
+
+instancespace's PRELIM instead normalizes the performance it uses for "good":
+relative to the best algorithm (`algo/best − 1`, or `1 − algo/best` with
+`max_perf`) when `perf.abs_perf` is false, the raw values shifted by their
+minimum when it is true. So with an absolute threshold the option only drops
+that shift (nothing changes when the minimum is 0). `algorithm_bin.csv`,
+`beta_easy.csv` and `portfolio.csv` are untouched; the new matrix enters at
+SIFTED through `run_stage(SiftedStage, x=..., y=...)`, with PRELIM's x. It needs
+`auto.preproc` and `norm.flag` and excludes `--preproc`.
+
+On MATILDA's regression page (`reference/matilda/regression/`) the lambdas
+are those of its `model.mat` and `algorithm_process.csv` matches MATILDA's to
+1e-13 (`tests/test_raw_perf_boxcox.py`).
+
+`run_info.json["perf_boxcox"]`: `mode` (`"instancespace"` or
+`"raw (MATLAB 2020)"`), `rule`, `zeros_replaced_by_eps`, `fitted_on_instances`,
+`lambda`, `mu`, `sigma` (per algorithm, in `run_info.algorithms` order) and
+`applied_to`. With `--upstream-compat`, `upstream_compat.identical_to` is
+`null` and `not_identical_because` says why.
+
+## Instance subsets
+
+With `selvars.file_idx_flag` (a file of one-based metadata rows),
+`selvars.small_scale_flag` or `selvars.density_flag`, instancespace's PRELIM
+keeps a subset of the instances. instancespace 0.3.0 returns the subset's
+labels as `PrelimOutput.instlabels`, but `Model.data.inst_labels` keeps every
+metadata label, and `Model.save_to_csv` fails ("Shape of passed values is
+(100, 2), indices imply (150, 2)"). The engine replaces the labels (and the
+sources) by PRELIM's before writing anything, so every per-instance file has
+the subset's rows in the metadata's order (`tests/test_fileidx.py`).
+
+`run_info.json["instance_subset"]`: `selection` (`"small_scale"`,
+`"fileidx"`, `"density"` or `null`, in PRELIM's order of precedence),
+`n_labels_before` (labels in `Model.data` before the fix), `n_instances`,
+`labels_filtered` and, when true, `reason`.
+
 ---
 
 ## Projection (PILOT)
@@ -414,6 +468,8 @@ All per instance (`Row`), with one column per feature or algorithm.
     `1 − algo/best` (or `algo/best − 1` without `max_perf`).
   - It is then shifted to positive values and goes through Box-Cox and z-score
     (`auto.preproc` and `norm.flag`; prelim.py:922).
+  - With `--raw-perf-boxcox` it is instead the Box-Cox and z-score of the raw
+    values (see [Raw-performance Box-Cox](#raw-performance-box-cox-matlab-2020)).
 - **`algorithm_bin.csv`**: bool, "good" according to `run_info.good_rule` (the
   instancespace `y_bin`).
 - **`good_algos.csv`**: `NumGoodAlgos` (int), the number of good algorithms in

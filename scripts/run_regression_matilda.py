@@ -22,22 +22,19 @@ Mapping (MATLAB -> instancespace), source in brackets:
 - trace usesim 0, PI 0.75 [model.mat]; RHO 10, PCTILE 0.3 [no equivalent]
 - diversity.flag/threshold, corr.threshold [no equivalent]
 
-instancespace 0.3.0 bug worked around here (reproduced on iris with a 75-row
-index file): with selvars.fileidx, model.data.inst_labels keeps every label of
-the metadata while x, y, z and the rest keep only the subset, and
-Model.save_to_csv fails ("Shape of passed values is (4855, 2), indices imply
-(7693, 2)"). This script wraps Model.save_to_csv to replace inst_labels (and
-s) by the rows of the index file before writing; nothing else is changed.
+With selvars.fileidx, instancespace 0.3.0 keeps every metadata label in
+Model.data.inst_labels; the engine filters them before writing
+(run_info.json["instance_subset"]). ``--raw-perf-boxcox`` adds the engine's
+Box-Cox of the raw performance, as MATILDA's MATLAB code of 2020
+(run_info.json["perf_boxcox"]).
 
-    .venv-isa/bin/python scripts/run_regression_matilda.py [--outdir runs/regression_matilda_compat]
+    .venv-isa/bin/python scripts/run_regression_matilda.py [--outdir DIR] [--raw-perf-boxcox]
 """
 
 import argparse
-import dataclasses
+import json
 import sys
 from pathlib import Path
-
-import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -61,36 +58,19 @@ OPTIONS = {
 }
 
 
-def _subset_labels_on_save(indexes):
-    """Wrap Model.save_to_csv so that data.inst_labels and data.s follow the subset."""
-    from instancespace.model import Model
-    original = Model.save_to_csv
-    rows = np.loadtxt(indexes, dtype=int, ndmin=1) - 1
-
-    def save_to_csv(self, output_directory):
-        data = self.data
-        n = np.asarray(data.x).shape[0]
-        if len(data.inst_labels) != n:
-            mask = np.zeros(len(data.inst_labels), dtype=bool)
-            mask[rows] = True
-            if int(mask.sum()) != n:
-                raise RuntimeError(f"index file has {mask.sum()} rows, the model {n}")
-            s = None if data.s is None or len(data.s) == n else data.s[mask]
-            object.__setattr__(self, "data", dataclasses.replace(
-                data, inst_labels=data.inst_labels[mask], s=s))
-        return original(self, output_directory)
-
-    Model.save_to_csv = save_to_csv
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--outdir", type=Path, default=ROOT / "runs" / "regression_matilda_compat")
+    parser.add_argument("--outdir", type=Path, default=None,
+                        help="default runs/regression_matilda_compat (with --raw-perf-boxcox: "
+                             "runs/regression_matilda_compat_rawy)")
+    parser.add_argument("--raw-perf-boxcox", action="store_true")
     args = parser.parse_args(argv)
     from isaspace import engine
-    _subset_labels_on_save(INDEXES)
-    return engine.main(["--metadata", str(METADATA), "--outdir", str(args.outdir),
-                        "--upstream-compat", "--options", __import__("json").dumps(OPTIONS)])
+    outdir = args.outdir or ROOT / "runs" / ("regression_matilda_compat_rawy" if args.raw_perf_boxcox
+                                             else "regression_matilda_compat")
+    argv = ["--metadata", str(METADATA), "--outdir", str(outdir), "--upstream-compat",
+            "--options", json.dumps(OPTIONS)]
+    return engine.main(argv + (["--raw-perf-boxcox"] if args.raw_perf_boxcox else []))
 
 
 if __name__ == "__main__":
