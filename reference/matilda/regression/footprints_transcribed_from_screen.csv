@@ -1,0 +1,9 @@
+Row,Area_Good_Normalized,Density_Good_Normalized,Purity_Good,Area_Best_Normalized,Density_Best_Normalized,Purity_Best
+adaboost,0.005,1.951,0.625,0,0,0
+bagging,0.01,1.08,0.833,0.06,1.093,0.315
+bayesian_ARD,0.377,0.24,0.868,0.349,0.261,0.807
+decision_tree,0.003,0.415,1,0.067,0.777,0.416
+grad_boost,0.773,1.209,0.476,0.561,1.454,0.415
+linear_svr,0.01,0.585,0.69,0.011,0.423,0.636
+nu_svr,0.02,0.254,0.667,0.008,0.502,0.684
+random_forest,0.027,0.992,0.713,0.018,0.484,0.39

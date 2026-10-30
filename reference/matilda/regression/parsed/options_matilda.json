@@ -1,0 +1,153 @@
+{
+  "perf": {
+    "MaxPerf": 0,
+    "AbsPerf": 0,
+    "epsilon": 0.05
+  },
+  "general": {
+    "betaThreshold": 0.55
+  },
+  "auto": {
+    "preproc": 1,
+    "featsel": 1
+  },
+  "bound": {
+    "flag": 1
+  },
+  "norm": {
+    "flag": 1
+  },
+  "diversity": {
+    "flag": 1,
+    "threshold": 0.3
+  },
+  "corr": {
+    "flag": 1,
+    "threshold": 5
+  },
+  "clust": {
+    "flag": 0,
+    "KDEFAULT": 10,
+    "SILTHRESHOLD": 0.9,
+    "NTREES": 50,
+    "MaxIter": 1000,
+    "Replicates": 100
+  },
+  "pbldr": {
+    "analytic": 0,
+    "ntries": 10
+  },
+  "sbound": {
+    "pval": 0.05,
+    "cthres": 0.7
+  },
+  "oracle": {
+    "cvgrid": 10,
+    "maxcvgrid": 5,
+    "mincvgrid": -5,
+    "cvfolds": 5
+  },
+  "footprint": {
+    "usesim": 0,
+    "RHO": 10,
+    "PI": 0.75,
+    "PCTILE": 0.3
+  },
+  "selvars": {
+    "smallscaleflag": 0,
+    "smallscale": 0.3,
+    "fileidxflag": 1,
+    "fileidx": "C:/Users/mariom1/OneDrive - The University of Melbourne/Documents/MATLAB/InstanceSpace_Regression/trial/indexes.csv",
+    "algos": [
+      "algo_grad_boost",
+      "algo_bayesian_ARD",
+      "algo_bagging",
+      "algo_random_forest",
+      "algo_nu_svr",
+      "algo_linear_svr",
+      "algo_adaboost",
+      "algo_decision_tree"
+    ],
+    "feats": [
+      "feature_n1",
+      "feature_c2",
+      "feature_c5",
+      "feature_l1_a",
+      "feature_m5",
+      "feature_s1",
+      "feature_t2"
+    ]
+  },
+  "outputs": {
+    "csv": 1,
+    "web": 0,
+    "png": 1
+  },
+  "pilot": {
+    "analytic": 0,
+    "ntries": 30,
+    "alpha": [
+      0.56553479186163,
+      0.53030808901624,
+      -0.158055472179465,
+      0.441925817765667,
+      -0.388131680786894,
+      -0.115897084892352,
+      0.318031215594259,
+      -0.252996348043433,
+      -0.413799852670937,
+      -0.0986568416066856,
+      0.288430949599239,
+      -0.45190023148278,
+      0.0920288306088186,
+      0.210208754444068,
+      0.501893783783401,
+      -0.514585346888767,
+      -0.511216943113022,
+      0.423274119894,
+      -0.454752084097749,
+      0.265861589776303,
+      0.401368888352203,
+      -0.310344678529976,
+      -0.349567685663719,
+      -0.236589491913245,
+      -0.287934053324859,
+      -0.395479208893403,
+      -0.484583421210239,
+      -0.492561449063099,
+      -0.335035242672287,
+      0.482304931836019,
+      0.261015742474904,
+      -0.146334495978856,
+      -0.421128618719782,
+      -0.0470575423262341,
+      -0.808393669073297,
+      0.644318607634159,
+      -0.304705280866874,
+      -0.441763092040982,
+      -0.292545080896145,
+      -0.325736819687666,
+      -0.526130539808091,
+      -0.368615647760456,
+      -0.424904810984364,
+      -0.411911985220851
+    ]
+  },
+  "cloister": {
+    "pval": 0.05,
+    "cthres": 0.7
+  },
+  "pythia": {
+    "cvgrid": 10,
+    "maxcvgrid": 5,
+    "mincvgrid": -5,
+    "cvfolds": 5,
+    "useweights": 0
+  },
+  "trace": {
+    "usesim": 0,
+    "RHO": 10,
+    "PI": 0.75,
+    "PCTILE": 0.3
+  }
+}

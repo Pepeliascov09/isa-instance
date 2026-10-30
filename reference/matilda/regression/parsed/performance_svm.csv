@@ -1,0 +1,11 @@
+Row,Avg_Perf_all_instances,Std_Perf_all_instances,Probability_of_good,Avg_Perf_selected_instances,Std_Perf_selected_instances,CV_model_accuracy,CV_model_precision,CV_model_recall,BoxConstraint,KernelScale
+adaboost,0.211,0.481,0.122,0.012,0.001,88.2,73.0,4.6,0.001,4.11
+bagging,0.293,2.655,0.235,0.02,0.079,78.8,66.9,19.5,0.001,0.293
+bayesian_ARD,0.358,2.839,0.297,0.674,4.509,76.5,67.4,40.9,916.545,4.332
+decision_tree,0.289,1.539,0.088,0.046,0.134,92.5,71.1,25.3,0.001,0.884
+grad_boost,0.26,1.63,0.447,0.113,1.746,66.1,61.3,65.7,187.771,4.238
+linear_svr,1.615,8.267,0.126,,,87.4,,0.0,0.002,0.28
+nu_svr,0.323,0.977,0.164,0.013,0.0,83.9,69.2,3.4,0.001,1.282
+random_forest,0.29,2.752,0.233,0.037,0.098,78.0,66.8,11.2,0.002,0.357
+Oracle,0.118,0.281,1.0,,,,,,,
+Selector,0.258,2.485,0.562,0.243,2.699,,63.5,39.6,,

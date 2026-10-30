@@ -1,0 +1,423 @@
+
+
+
+
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+	<head><script src="/I-haue-in-time-Levainstreales-in-Due-and-when-su" async></script>
+	    <meta charset="utf-8" />
+	    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+	    <meta content="IE=edge" http-equiv="X-UA-Compatible" />
+	       
+  
+  <link rel="stylesheet" href="https://d2h9b02ioca40d.cloudfront.net/v7.0.1/uom.css">
+  <link rel="stylesheet" href="/matilda/resources/css/matilda.css ">
+  <link rel="stylesheet" href="/matilda/resources/css/responsive.css ">
+  <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.8.1/css/all.css" integrity="sha384-50oBUHEmvpQ+1lW4y57PTFmhCaXp0ML5d60M1M7uH2+nqUivzIebhndOJK28anvf" crossorigin="anonymous">
+  <link rel="shortcut icon" href="/matilda/resources/images/favicon.ico" />
+ 
+  <script src="https://kit.fontawesome.com/a3190a671e.js" crossorigin="anonymous"></script>
+ 
+  <script src="https://d2h9b02ioca40d.cloudfront.net/v7.0.1/uom.js"></script>
+  <script src="//ajax.googleapis.com/ajax/libs/jquery/1.10.1/jquery.min.js"></script>
+
+
+  <script src="//cdnjs.cloudflare.com/ajax/libs/jszip-utils/0.0.2/jszip-utils.js"></script>
+  <script src="//cdnjs.cloudflare.com/ajax/libs/FileSaver.js/1.3.3/FileSaver.js"></script>
+
+  <script src='//cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/latest.js?config=TeX-MML-AM_CHTML' async></script>
+  <script src="//cdnjs.cloudflare.com/ajax/libs/mobile-detect/1.4.3/mobile-detect.js"></script>
+  
+	<script src="https://code.highcharts.com/highcharts.js"></script>
+	<script src="https://code.highcharts.com/modules/heatmap.js"></script>
+	<script src="https://code.highcharts.com/modules/data.js"></script>
+	<script src="https://code.highcharts.com/modules/exporting.js"></script>
+	<script src="https://code.highcharts.com/modules/offline-exporting.js"></script>
+
+	    <script type="text/javascript">
+		    var userName = 'matilda-instance-space';
+		    var problemName = 'regression/instance-space';
+// 		    console.log('problem name: ' + problemName);
+			var performanceMetricLabel = "Normalized Mean Absolute Error"; 
+			var downloadAll = 'true';
+			if(downloadAll == 'true'){
+				var downloadAllLocation = '/matilda/matildadata/regression/instance-space/graphs.zip';
+			}
+			var downloadInstanceSpaceData = 'true';
+			if(downloadInstanceSpaceData == 'true'){
+				var downloadInstanceSpaceDataLocation = '/matilda/matildadata/regression/instance-space/instancespace-data.zip';
+			}
+			var instanceSpaceType = 'training';
+			var isSVMTableAvailable = "true";
+			var isFootprintTableAvailable = "true";
+			var boundariesSwitchingOption = 'true';
+			var downloadResourcesLocation = '/matilda/matildadata/regression/instance-space/';
+			var logFileURL = "/matilda/readMatlabLogFileRecursively";
+			var performanceTableURL= "/matilda/readPerformanceTable";
+			var svmTableURL= "/matilda/readSVMTable";
+			var projectionMatrixURL = "/matilda/readProjectionMatrix";
+			var coordinatesPath = '/matilda/matildadata/regression/instance-space/coordinates.csv';
+// 			console.log('coordinatesPath: ' + coordinatesPath);
+			var SVMDataPath = '/matilda/matildadata/regression/instance-space/algorithm_svm.csv';
+			var featuresPath = '/matilda/matildadata/regression/instance-space/feature_raw.csv';
+			var featuresColorPath = '/matilda/matildadata/regression/instance-space/feature_raw_color.csv';
+			var preprocessedFeaturesPath = '/matilda/matildadata/regression/instance-space/feature_process.csv';
+			var preprocessedFeaturesColorPath = '/matilda/matildadata/regression/instance-space/feature_process_color.csv';
+			var algosPath = '/matilda/matildadata/regression/instance-space/algorithm_raw.csv';
+			var algosColorPath = '/matilda/matildadata/regression/instance-space/algorithm_raw_color.csv';
+			var singleAlgoColorPath = '/matilda/matildadata/regression/instance-space/algorithm_raw_single_color.csv';
+			var sourcePath = '/matilda/matildadata/regression/instance-space/source.csv';
+			var svmDataPath = '/matilda/matildadata/regression/instance-space/algorithm_svm.csv';
+			var binaryPerformanceDataPath = '/matilda/matildadata/regression/instance-space/algorithm_bin.csv';
+			var svmSelectionPath = '/matilda/matildadata/regression/instance-space/portfolio_svm.csv';
+			var portfolioPath = '/matilda/matildadata/regression/instance-space/portfolio_svm.csv';
+			var boundsPath = '/matilda/matildadata/regression/instance-space/bounds.csv';
+			var strictBoundsPath = '/matilda/matildadata/regression/instance-space/bounds_prunned.csv';
+			var svmModelPredictionDataPath = '/matilda/matildadata/regression/instance-space/SVM_model_prediction.csv';
+			var betaEasyDataPath = '/matilda/matildadata/regression/instance-space/beta_easy.csv';
+			var numberOfGoodAlgorithmsPath = '/matilda/matildadata/regression/instance-space/good_algos.csv';
+			var numberOfGoodAlgorithmsColorPath = '/matilda/matildadata/regression/instance-space/good_algos_color.csv';
+			var betaThreshold = "0.55";
+			var sourceColorUrl = "/matilda/getSourceColorMap";
+			var algoColorUrl = "/matilda/getAlgoColorMap";
+			var colorMapUrl = "/matilda/getColorMap";
+			var algoNumberNameUrl = "/matilda/getAlgoNumberAlgoNameMap";
+			
+// 			console.log(userName + ':' + problemName);
+// 			console.log('featuresPath' + featuresPath);
+		</script>
+		<script type="text/javascript" src="/matilda/resources/scripts/matilda.js "></script>
+		<script type="text/javascript">
+		showInstanceSpaceDescription(userName, problemName);
+		showFeaturesDistributionGraph(userName, problemName, '1', 'raw_features', true);
+		 var md = new MobileDetect(window.navigator.userAgent);
+	     if((md.mobile() || md.tablet())){
+	    	 showPerformanceTableForMobile(userName, problemName);
+	    	 if(isSVMTableAvailable == 'true'){
+	    		 showSVMTableForMobile(userName, problemName);
+	    	 }
+	     }else{
+	    	 console.log('show footprint performance table: ' + isFootprintTableAvailable);
+	    	 if(isFootprintTableAvailable == 'true'){
+	    		 showPerformanceTable(userName, problemName);	 
+	    	 }
+	    	 console.log('show svm table: ' + isSVMTableAvailable)
+	    	 if(isSVMTableAvailable == 'true'){
+	    		 showSVMTable(userName, problemName);
+	    	 }
+	     }
+		
+		</script>
+	</head>
+	<body>
+		<div class="uomcontent">
+			<div class="page-inner">
+				 
+    
+
+	    <!-- Breadcrumbs -->
+	    <ol class="page-local-history" itemscope="" itemtype="http://schema.org/BreadcrumbList">
+		  	<li class="root" itemprop="itemListElement" itemscope="" itemtype="http://schema.org/ListItem">
+			    <a href="/matilda/" title="Website Home" itemprop="item">
+			      <span itemprop="name">MATILDA</span>
+			    </a>
+			    <meta content="1" itemprop="position" />
+		  	</li>
+		  	
+			  <li class="root" itemprop="itemListElement" itemscope="" itemtype="http://schema.org/ListItem">
+				    <a href="/matilda/problems/learning/all-ml" title="Machine Learning and Model Fitting" itemprop="item">
+				      <span itemprop="name">Machine Learning and Model Fitting</span>
+				    </a>
+				    <meta content="2" itemprop="position" />
+			  </li>
+		  
+		</ol>
+
+				    
+    
+
+
+
+
+        
+    
+        <div class="page-local-login" data-href="/matilda/login" data-title="Login"></div>
+    
+
+
+				<div role="main">
+				      	
+						
+
+	      <div id="sitemap" role="navigation" data-absolute-root="/matilda/">
+	      <h2>MATILDA Home</h2>
+			  <ul>
+
+			  	<li>
+			      <a href="/matilda/about-matilda">About MATILDA</a>
+			    </li>
+			  	<li>
+			      <a href="/matilda/about-us">About the Team</a>
+			    </li>
+			    <li>
+			    <a href="/matilda/our-methodology">Our Methodology</a>
+			    </li>
+			    <li>
+			      <a href="/sub-section">Library Problems</a>
+			      <div class="inner">
+			        <ul>
+			          <li>
+			            <a href="">Optimization</a>
+			            <div class="inner">
+			              <ul>
+			                <li>
+			                  <a href="/matilda/problems/opt/tsp">Travelling Salesman Problem</a>
+			                </li>
+			                <li>
+			                  <a href="/matilda/problems/opt/graphcoloring">Graph Coloring Problem</a>
+			                </li>
+			              	<li>
+			                  <a href="/matilda/problems/opt/maxcut">MaxCut Graph Problem</a>
+			                </li>
+			                <li>
+			                  <a href="/matilda/problems/opt/knapsack">Knapsack problem</a>
+			                </li>
+			                <li>
+			                  <a href="/matilda/problems/opt/containerloading">Container Loading Problem</a>
+			                </li>
+			                <li>
+			                  <a href="/matilda/problems/opt/binpacking">Bin Packing Problem</a>
+			                </li>
+			                <li>
+			                  <a href="/matilda/problems/opt/linear-programming">Linear Programming</a>
+			                </li>
+			                <li>
+			                  <a href="/matilda/problems/opt/mixed-integer">Mixed Integer Programming</a>
+			                </li>
+			                <li>
+			                  <a href="/matilda/problems/opt/black_box">Black-Box Optimization</a>
+			                </li>
+			                <li>
+			                  <a href="/matilda/problems/opt/black_box_multi_objective">Multi-Objective Continuous Black-Box Optimisation</a>
+			                </li>
+			                <li>
+			                  <a href="/matilda/problems/opt/jss">Job Shop Scheduling</a>
+			                </li>
+			                <li>
+			                  <a href="/matilda/problems/opt/tt">Timetabling</a>
+			                </li>
+			                <li>
+			                  <a href="/matilda/problems/opt/mfp">Maximum Flow Problem</a>
+			                </li>
+							 <li>
+			                  <a href="/matilda/problems/opt/qap">Quadratic Assignment Problem</a>
+			                </li>
+			              </ul>
+			            </div>
+			          </li>
+			          <li>
+			            <a href="">Learning &#38; Model FItting</a>
+			            <div class="inner">
+			              <ul>
+			                <li>
+			                  <a href="/matilda/problems/learning/regression">Regression</a>
+			                </li>
+			                <li>
+			                  <a href="/matilda/problems/learning/classification">Classification</a>
+			                </li>
+			                <li>
+			                  <a href="/matilda/problems/learning/anomaly_detection">Anomaly Detection</a>
+			                </li>
+			                <li>
+			                  <a href="/matilda/problems/learning/time_series">Time Series Forecasting</a>
+			                </li>
+			                <li>
+			                  <a href="/matilda/problems/learning/facial_age_estimation">Facial Age Estimation</a>
+			                </li>
+			               	<li>
+			                  <a href="/matilda/problems/learning/clustering">Clustering</a>
+			                </li>
+			              </ul>
+			            </div>
+			          </li>
+			          <li>
+			            <a href="">Search-based Software Engineering</a>
+			            <div class="inner">
+			              <ul>
+			                <li>
+			                  <a href="/matilda/problems/sbse/ast">Automated Software Testing</a>
+			                </li>
+<!-- 			                <li> -->
+
+<!-- 			                </li> -->
+			              </ul>
+			            </div>
+			          </li>
+			        </ul>
+			      </div>
+			    </li>
+			    <li>
+			      <a href="/another">User Dashboard</a>
+			      <div class="inner"> 
+			      	<ul>
+			      		<li><a href="/matilda/submission-guidelines">Guidelines</a></li>
+			      		<li><a href="/matilda/newuser">Create User Account</a></li>
+					    <li><a href="/matilda/userDashboard">Access Dashboard</a></li>
+			      	</ul>
+			      </div>
+			    </li>
+			    <li>
+			      <a href="/another">Getting Started</a>
+			      <div class="inner"> 
+			      	<ul>
+					    <li><a href="/matilda/newuser">Create User Account</a></li>
+					    <li><a href="/matilda/showMobileHomePage">Video Tutorials</a></li>
+			      		<li><a href="/matilda/submission-guidelines">Guidelines</a></li>
+			      		<li><a href="/matilda/data-analytics">Online Instance Space Analysis</a></li>
+			      		<li><a href="https://github.com/andremun/MATILDA" target="_blank">Download Code for Offline Use</a></li>
+			      	</ul>
+			      </div>
+			    </li>
+			    <li>
+			      <a href="/matilda/video-tutorials">Video Tutorials</a>
+			    </li>
+				<li><a href="/matilda/contact-us">Queries and Feedback</a></li>
+			  </ul>
+			</div>
+
+						<div id="main_container" style="width: 100%; display: inline-block;">
+						<header id="centeralign_header">
+							<h1>Footprint Analysis</h1> <br> <h2>Regression</h2>
+						</header>
+						
+						<div id="footprint_wrapper">
+							<div id="equation_container">
+								<div id="equation"></div>
+							</div>
+
+							<div id="graph_container">
+
+								<div id="graph_side_navigator" class="graph_side_navigator_style">
+									<div id="graph_type_div">
+										<div>
+											<label for="graph_type" data-required="true"><strong>Select a graph to visualize:</strong><span class="tooltip"><img src="/matilda/resources/images/info.png" width="20" height="20" >
+			 								<span class="tooltiptext">You can choose to view the distribution of instance features, algorithms performance,
+ 											sources of instances, model prediction of algorithms' performance and our support vector machine's
+ 											recommendation for algorithm selection. Hover over a legend to highlight its series.</span></span></label>
+			 							</div>
+										<div>
+											<select id="graph_type">
+												<option id="feature_distribution" value="feature_distribution">Feature Distribution</option>
+												<option id="algorithm_distribution" value="algorithm_distribution">Performance Distribution</option>
+												<option id="source" value="source"  >Sources</option>
+												<option id="svm" value="svm"       >SVM Model Prediction  </option>
+												<option id="algo_selection" value="algo_selection"  >SVM Selection </option>
+											</select>
+										</div>
+									</div>
+									<div id="feature_selector_container" class="feature_algorithm_selector_container hidden_div">
+										<div>
+											<div>
+												<label for="features_color_scale_dropdown"><strong>Select Color Scale</strong>
+												<span class="tooltip"><img src="/matilda/resources/images/info.png" width="20" height="20" >
+				 								<span class="tooltiptext">Color scale range can be either using raw feature values or after preprocessing (normalization and outliers removal). </span></span></label>
+											</div>
+											<div class="styled-select">
+												<select id="features_color_scale_dropdown">
+													<option selected="selected" value="raw_features" >Raw Features</option>
+													<option value="preprocessed_features">Preprocessed Features</option>
+												</select>
+											</div>
+										</div>
+										<div>
+											<div>
+												<label for="feature_select"><strong><span id="feature_selection_label"></span></strong></label>
+											</div>
+											<div id="graph_features" class="styled-select"></div>
+										</div>
+									</div>
+									
+									<div id="performance_type" class="feature_algorithm_selector_container hidden_div">
+										<div>
+											<label for="performance_type_dropdown"><strong>Select Performance Type</strong></label>
+										</div>
+										<div class="styled-select">
+											<select id="performance_type_dropdown">
+												<option selected="selected" disabled="disabled" value="0">Select Performance Type</option>
+												<option disabled="disabled" value="0">Individual Algorithms</option>
+												<option id="metric_graph" value="metric_graph"></option>
+												<option value="binary_graph" >&nbsp;&nbsp;&nbsp;&nbsp;Good/Bad (Binary)</option>
+												
+													<option disabled="disabled" value="0">Portfolio Algorithms</option>
+													<option value="beta_Easy_graph">&nbsp;&nbsp;&nbsp;&nbsp;Easy/Hard</option>
+													<option value="number_of_good_algorithms">&nbsp;&nbsp;&nbsp;&nbsp;Number of Good Algorithms</option>
+												
+											</select>
+										</div>
+									</div>
+									
+									<div id="algorithm_selector_container" class="feature_algorithm_selector_container hidden_div">
+										<div>
+											<label for="algorithm_select"><strong><span id="algorithm_selection_label"></span></strong></label>
+										</div>
+										<div id="graph_algorithms" class="styled-select"></div>
+									</div>
+									
+									<div id="color_scale_div" class="feature_algorithm_selector_container hidden_div">
+										<div>
+											<label for="color_scale_dropdown"><strong>Select Color Scale</strong>
+											<span class="tooltip"><img src="/matilda/resources/images/info.png" width="20" height="20" >
+			 								<span class="tooltiptext">Color scale range can be either spanning the worst to best performance of the selected algorithm, or 
+			 								the worst to best performance of all algorithms. </span></span></label>
+										</div>
+										<div class="styled-select">
+											<select id="color_scale_dropdown">
+<!-- 												<option selected="selected" disabled="disabled" value="0">Select Color Scale</option> -->
+												<option selected="selected" value="all_algos" >All Algorithms</option>
+												<option value="selected_algo">Selected Algorithm</option>
+											</select>
+										</div>
+									</div>
+								</div>
+								<div class="graph_info_wrapper">
+									<div id="graph_title"></div>
+									<div class=" graph_inner_container" >
+										<div id="graph_loader" class="graph_loader">
+											<img src="/matilda/resources/images/loader.gif ">
+										</div>
+										<div id="graph1" class="graph1"></div>
+									</div>
+								</div>
+								<div>
+									<div id="performance_table_container" class="performance_table_container performance_table_container_width"></div>
+									<div id="svm_table_container" class="performance_table_container performance_table_container_width "></div>
+								</div>
+								
+									<div>
+										<form action="/matilda/projectAdditionalInstances" method="post">
+										<input type="hidden" name="problemName" value="Regression" />
+										<input type="hidden" name="userName" value="" />
+										<input type="hidden" name="problemTypeForInstanceProjection" value="library" />
+										<input type="hidden" name="dataPath" value="regression/instance-space">
+											<a href="/matilda/ ">
+												<button class="button cta" id="instance_projection"><i class="fas fa-chart-bar" style="border:none;">
+												</i> Project More Instances/Algorithms on Instance Space </button>
+											</a>
+										</form>
+									</div>
+								
+								
+ 					</div> <!--graph container end -->
+				</div><!--foot print wrapper end -->
+					    <footer class="cta" style="padding-top: 0rem !important; padding-bottom: 0rem !important ">
+	      <ul class="quicklinks" style="padding-top: 0rem !important; padding-bottom: 0rem !important ">
+	        <li style="color:white;">Usage rights: Data images are licensed under a Creative Commons Attribution-NonCommercial (CC BY NC) 3.0 Australia licence. Copyright: © University of Melbourne 2018.</li>
+	      </ul>
+	    </footer>
+  	
+			</div><!--main container end -->
+		</div><!--role main end -->
+		</div>
+		</div>
+	</body>
+</html>

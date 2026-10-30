@@ -16,11 +16,17 @@ engine's runs and, when it arrives, MATILDA's output):
   number of beta-hard instances.
 
 Without MATILDA's output the default mode says so and exits with 0;
-``--paper-only`` compares only the runs with the paper. Every number goes to
-``--json`` when given.
+``--paper-only`` compares only the runs with the paper and ``--no-paper`` only
+MATILDA with the runs (any MATILDA output in this format, e.g. the regression
+page's instancespace-data.zip). Every number goes to ``--json`` when given.
 
     .venv-isa/bin/python scripts/compare_matilda.py [--matilda DIR] [--runs DIR ...]
-                                                   [--paper-only] [--json OUT.json]
+                                                   [--paper-only | --no-paper] [--json OUT.json]
+
+The stage comparison also separates PILOT from TRACE: the run's TRACE
+(instancespace, the run's labels and options) is recomputed on MATILDA's
+coordinates and on the run's preprocessed features times MATILDA's projection
+matrix; a footprint difference that disappears there comes from PILOT.
 
 Footprints are recomputed with instancespace's own TraceStage on the folder's
 z and labels (observed y_bin and portfolio, or the PYTHIA predictions when the
@@ -204,13 +210,41 @@ def _polygon(df):
     return poly if poly.is_valid and poly.area > 0 else MultiPoint(pts).convex_hull
 
 
+def _polyshape(vertices):
+    """Polygon of MATLAB polyshape vertices (MATILDA's footprint_*.csv): regions
+    separated by NaN rows, solid boundaries clockwise, holes counter-clockwise.
+    Checked against model.mat's trace areas on the regression page."""
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+    rings, current = [], []
+    for row in np.vstack([vertices, [np.nan, np.nan]]):
+        if np.isnan(row).any():
+            if len(current) >= 3:
+                rings.append(np.array(current))
+            current = []
+        else:
+            current.append(row)
+    solids, holes = [], []
+    for ring in rings:
+        x, y = ring[:, 0], ring[:, 1]
+        signed_area = 0.5 * np.sum(x * np.roll(y, -1) - np.roll(x, -1) * y)
+        (holes if signed_area > 0 else solids).append(Polygon(ring).buffer(0))
+    if not solids:
+        return None
+    geom = unary_union(solids)
+    return geom.difference(unary_union(holes)) if holes else geom
+
+
 def _footprint_polygon(path):
-    """Polygon of a footprint_*.csv written by save_to_csv (Part, Ring, Vertex)."""
+    """Polygon of a footprint_*.csv written by save_to_csv (Part, Ring, Vertex)
+    or by MATLAB (polyshape vertices)."""
     from shapely.geometry import Polygon
     from shapely.ops import unary_union
     if not path.is_file():
         return None
     df = pd.read_csv(path)
+    if "Part" not in df.columns:
+        return _polyshape(df[["z_1", "z_2"]].to_numpy(float)) if len(df) else None
     parts = []
     for _, part in df.groupby("Part", sort=True):
         ext = part[part["Ring"] == "exterior"][["z_1", "z_2"]].to_numpy(float)
@@ -525,8 +559,12 @@ def compare_stages(mat, run):
     am, ar = mat.a_matrix(), run.a_matrix()
     if am is not None and ar is not None:
         feats = sorted(set(am.index) | set(ar.index))
-        pilot["projection_matrix"] = align(ar.reindex(feats).fillna(0).to_numpy(float),
-                                           am.reindex(feats).fillna(0).to_numpy(float))
+        a_run = ar.reindex(feats).fillna(0).to_numpy(float)
+        a_mat = am.reindex(feats).fillna(0).to_numpy(float)
+        pilot["projection_matrix"] = align(a_run, a_mat)
+        pilot["projection_matrix"]["direct"] = {
+            "max_abs_diff": float(np.max(np.abs(a_run - a_mat))),
+            "relative_residual": float(np.linalg.norm(a_run - a_mat) / np.linalg.norm(a_mat))}
     im, ir = pilot_invariants(mat), pilot_invariants(run)
     if im and ir:
         pilot["error_ls"] = {"matilda": im["error"], "run": ir["error"]}
@@ -584,6 +622,41 @@ def compare_stages(mat, run):
                 ious[path.name] = float(gm.intersection(moved).area / gm.union(moved).area)
     tr["polygon_iou_orthogonal"] = ious or None
     out["TRACE"] = tr
+    return out
+
+
+def trace_isolation(mat, run):
+    """The run's TRACE (labels and trace options of the run) on three z: the
+    run's own, MATILDA's coordinates, and the run's feature_process times
+    MATILDA's projection matrix. Normalized values (by TRACE's space footprint)
+    per algorithm next to MATILDA's footprint_performance.csv."""
+    if mat.fp_perf is None or run.trace_options() is None:
+        return None
+    rows = run.coords.index
+    zs = {"run_z": None}
+    if mat.coords.index.equals(rows) or set(rows) <= set(mat.coords.index):
+        zs["matilda_coordinates"] = mat.coords.reindex(rows).to_numpy(float)
+    am = mat.a_matrix()
+    if am is not None and run.x is not None and all(f in run.x.columns for f in am.index):
+        zs["run_x_times_matilda_a"] = run.x.reindex(rows)[list(am.index)].to_numpy(float) @ am.to_numpy(float)
+    cols = {"good": ["Area_Good_Normalized", "Density_Good_Normalized", "Purity_Good"],
+            "best": ["Area_Best_Normalized", "Density_Best_Normalized", "Purity_Best"]}
+    out = {}
+    for name, z in zs.items():
+        fp = recompute_footprints(run, z=z)
+        if fp is None:
+            continue
+        rec = {}
+        for kind, names in cols.items():
+            for a, vals in fp[kind].items():
+                if a not in mat.fp_perf.index:
+                    continue
+                ours = np.round(vals["by_trace_space"], 3)
+                theirs = mat.fp_perf.loc[a, names].to_numpy(float)
+                rec[f"{kind}:{a}"] = {"run": ours.tolist(), "matilda": theirs.tolist(),
+                                      "max_abs_diff": float(np.max(np.abs(ours - theirs)))}
+        out[name] = {"trace_space": fp["trace_space"], "footprints": rec,
+                     "max_abs_diff": max(v["max_abs_diff"] for v in rec.values())}
     return out
 
 
@@ -704,7 +777,12 @@ def print_stages(res):
           f"linear residual {p['linear']['relative_residual']:.4f}")
     if "projection_matrix" in res["PILOT"]:
         q = res["PILOT"]["projection_matrix"]
-        print(f"- PILOT projection matrix: orthogonal residual {q['orthogonal']['relative_residual']:.4f}")
+        print(f"- PILOT projection matrix: direct relative residual {q['direct']['relative_residual']:.4f} "
+              f"(max |diff| {q['direct']['max_abs_diff']:.4f}); orthogonal residual "
+              f"{q['orthogonal']['relative_residual']:.4f} (angle {q['orthogonal']['angle_deg']:.1f}, "
+              f"reflection {q['orthogonal']['reflection']}); linear residual "
+              f"{q['linear']['relative_residual']:.4f}, singular values "
+              f"{'/'.join(f'{v:.3f}' for v in q['linear']['singular_values'])}")
     for k in ("error_ls", "topological_preservation"):
         if k in res["PILOT"]:
             print(f"- PILOT {k}: {_rounded(res['PILOT'][k])}")
@@ -727,6 +805,11 @@ def print_stages(res):
         print(f"- TRACE {a}: " + ", ".join(f"{c} {v['matilda']}/{v['run']}" for c, v in cols.items()))
     if tr.get("polygon_iou_orthogonal"):
         print(f"- TRACE polygon IoU after orthogonal alignment: {_rounded(tr['polygon_iou_orthogonal'])}")
+    for name, rec in (res.get("TRACE_isolation") or {}).items():
+        print(f"- TRACE of the run on {name}: max |diff| vs MATILDA {rec['max_abs_diff']:.3f}; "
+              f"space area {rec['trace_space']['area']:.3f}")
+        for k, v in rec["footprints"].items():
+            print(f"    {k}: run {v['run']} MATILDA {v['matilda']}")
 
 
 def _rounded(d):
@@ -744,6 +827,8 @@ def main(argv=None):
     parser.add_argument("--metadata", default=str(DEFAULT_METADATA))
     parser.add_argument("--paper-only", action="store_true",
                         help="compare only the runs with the paper (no MATILDA output needed)")
+    parser.add_argument("--no-paper", action="store_true",
+                        help="compare only MATILDA with the runs (another problem than the paper's)")
     parser.add_argument("--paper-projection-labels", default=str(DEFAULT_RUNS[-1]),
                         help="run whose labels and trace options are used for instancespace's "
                              "TRACE on the paper's Z (diagnostic column; 'none' to skip)")
@@ -753,7 +838,7 @@ def main(argv=None):
     logger.remove()                       # TRACE logs every footprint
     logger.add(sys.stderr, level="WARNING")
 
-    paper = Paper(args.paper, args.metadata)
+    paper = None if args.no_paper else Paper(args.paper, args.metadata)
     runs = [Space(p) for p in args.runs]
     report = {"paper": {}, "stages": []}
     if not args.paper_only:
@@ -765,9 +850,14 @@ def main(argv=None):
         mat = Space(mdir, "MATILDA")
         for run in runs:
             res = compare_stages(mat, run)
+            res["TRACE_isolation"] = trace_isolation(mat, run)
             report["stages"].append(res)
             print_stages(res)
         runs = [mat] + runs
+        if args.no_paper:
+            if args.json:
+                Path(args.json).write_text(json.dumps(report, indent=2, default=float))
+            return 0
     results = [compare_with_paper(s, paper) for s in runs]
     report["paper"] = {r["name"]: r for r in results}
     labels = Path(args.paper_projection_labels)

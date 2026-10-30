@@ -26,3 +26,9 @@ comparacao_pyhard/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# MATILDA's regression instance-space zip (13.6 MB, downloaded from the page;
+# see reference/matilda/regression/README.md) and its extracted copy
+# (unzip -n instancespace-data.zip -d matilda_output/instancespace-data)
+reference/matilda/regression/instancespace-data.zip
+reference/matilda/regression/matilda_output/
