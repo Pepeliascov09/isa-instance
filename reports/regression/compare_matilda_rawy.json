@@ -1,0 +1,1555 @@
+{
+  "paper": {},
+  "stages": [
+    {
+      "matilda": "MATILDA",
+      "run": "regression_matilda_compat_rawy",
+      "instances": {
+        "common": 4855,
+        "only_matilda": 0,
+        "only_run": 0
+      },
+      "PRELIM": {
+        "algorithm_bin": {
+          "n_rows": 4855,
+          "per_column": {
+            "adaboost": 1.0,
+            "bagging": 1.0,
+            "bayesian_ARD": 1.0,
+            "decision_tree": 1.0,
+            "grad_boost": 1.0,
+            "linear_svr": 1.0,
+            "nu_svr": 1.0,
+            "random_forest": 1.0
+          },
+          "cells_differing": 0
+        },
+        "beta_easy_agreement": 1.0,
+        "portfolio_agreement": 0.9981462409886714
+      },
+      "SIFTED": {
+        "matilda": [
+          "n1",
+          "c2",
+          "c5",
+          "l1_a",
+          "m5",
+          "s1",
+          "t2"
+        ],
+        "run": [
+          "n1",
+          "c2",
+          "c5",
+          "l1_a",
+          "m5",
+          "s1",
+          "t2"
+        ],
+        "same_set": true,
+        "only_matilda": [],
+        "only_run": []
+      },
+      "PILOT": {
+        "coordinates": {
+          "orthogonal": {
+            "matrix": [
+              [
+                -0.9997908935195158,
+                -0.020449186669607686
+              ],
+              [
+                0.020449186669607718,
+                -0.9997908935195158
+              ]
+            ],
+            "angle_deg": -178.82826623584322,
+            "reflection": false,
+            "residual": 27.481575322444975,
+            "relative_residual": 0.21629107150942153,
+            "max_abs_diff": 0.7562962244281275
+          },
+          "similarity": {
+            "scale": 1.2714085338763355,
+            "residual": 4.527871849763551,
+            "relative_residual": 0.03563617596706154
+          },
+          "linear": {
+            "matrix": [
+              [
+                -1.2541948921575654,
+                0.005176638266527435
+              ],
+              [
+                0.06806397740064465,
+                -1.3150392274279885
+              ]
+            ],
+            "residual": 0.028770813309341923,
+            "relative_residual": 0.00022643789396573267,
+            "singular_values": [
+              1.3326101792348972,
+              1.2373934741994568
+            ]
+          }
+        },
+        "projection_matrix": {
+          "orthogonal": {
+            "matrix": [
+              [
+                -0.9996266833176787,
+                -0.027322042370538088
+              ],
+              [
+                0.027322042370537977,
+                -0.9996266833176788
+              ]
+            ],
+            "angle_deg": -178.43436745405876,
+            "reflection": false,
+            "residual": 0.2826796431614289,
+            "relative_residual": 0.21864751720570547,
+            "max_abs_diff": 0.11490662225173681
+          },
+          "similarity": {
+            "scale": 1.2750153123389663,
+            "residual": 0.047408580689965736,
+            "relative_residual": 0.036669667281940835
+          },
+          "linear": {
+            "matrix": [
+              [
+                -1.2537193481583058,
+                0.0049676068249061385
+              ],
+              [
+                0.0684434909862967,
+                -1.3152984610373029
+              ]
+            ],
+            "residual": 0.0016378502364126268,
+            "relative_residual": 0.001266847105583379,
+            "singular_values": [
+              1.33281016674426,
+              1.236991711189966
+            ]
+          },
+          "direct": {
+            "max_abs_diff": 1.0387,
+            "relative_residual": 1.7833173180347794
+          }
+        },
+        "error_ls": {
+          "matilda": 23600.0178190752,
+          "run": 23600.017933571333
+        },
+        "topological_preservation": {
+          "matilda": 0.8969527726655133,
+          "run": 0.8979178401286089
+        },
+        "r2": {
+          "n1": {
+            "matilda": 0.8797610362529722,
+            "run": 0.8797666805565464
+          },
+          "c2": {
+            "matilda": 0.6101904895308694,
+            "run": 0.6100774446672815
+          },
+          "c5": {
+            "matilda": 0.7149931303657987,
+            "run": 0.7149410330484731
+          },
+          "l1_a": {
+            "matilda": 0.490373732535437,
+            "run": 0.49028100420839593
+          },
+          "m5": {
+            "matilda": 0.5457381824697483,
+            "run": 0.5458458050461957
+          },
+          "s1": {
+            "matilda": 0.8662016248038568,
+            "run": 0.8662724702026673
+          },
+          "t2": {
+            "matilda": 0.6906404784100741,
+            "run": 0.6906768514185222
+          },
+          "adaboost": {
+            "matilda": 0.3275663761059228,
+            "run": 0.3275698566624944
+          },
+          "bagging": {
+            "matilda": 0.5297830250803411,
+            "run": 0.5297882691245006
+          },
+          "bayesian_ARD": {
+            "matilda": 0.1745495440725994,
+            "run": 0.1745424908876774
+          },
+          "decision_tree": {
+            "matilda": 0.29865901933685424,
+            "run": 0.2986603720629461
+          },
+          "grad_boost": {
+            "matilda": 0.6741953601259053,
+            "run": 0.6741897712036543
+          },
+          "linear_svr": {
+            "matilda": 0.7353936310092225,
+            "run": 0.7353948887385028
+          },
+          "nu_svr": {
+            "matilda": 0.8370724053251436,
+            "run": 0.8370746685969603
+          },
+          "random_forest": {
+            "matilda": 0.4682596361020446,
+            "run": 0.4682641505578178
+          }
+        }
+      },
+      "CLOISTER": {
+        "bounds": {
+          "area_matilda": 48.9469118510589,
+          "area_run": 29.69074582245571,
+          "orthogonal_area_run": 29.690745822455717,
+          "orthogonal_hausdorff": 1.252785550202379,
+          "orthogonal_iou": 0.6065907878479038,
+          "similarity_area_run": 47.99448671263262,
+          "similarity_hausdorff": 0.21884057768027831,
+          "similarity_iou": 0.9450104022203759
+        },
+        "bounds_prunned": {
+          "area_matilda": 47.23123156918466,
+          "area_run": 28.64762775546252,
+          "orthogonal_area_run": 28.64762775546253,
+          "orthogonal_hausdorff": 1.252785550202379,
+          "orthogonal_iou": 0.6065399271560231,
+          "similarity_area_run": 46.30830757434545,
+          "similarity_hausdorff": 0.21904702999050202,
+          "similarity_iou": 0.9447673964631447
+        }
+      },
+      "PYTHIA": {
+        "svm_table": {
+          "adaboost": {
+            "Avg_Perf_all_instances": {
+              "matilda": 0.211,
+              "run": 0.211
+            },
+            "Std_Perf_all_instances": {
+              "matilda": 0.481,
+              "run": 0.481
+            },
+            "Probability_of_good": {
+              "matilda": 0.122,
+              "run": 0.122
+            },
+            "Avg_Perf_selected_instances": {
+              "matilda": 0.012,
+              "run": 0.013
+            },
+            "Std_Perf_selected_instances": {
+              "matilda": 0.001,
+              "run": 0.003
+            },
+            "CV_model_accuracy": {
+              "matilda": 88.2,
+              "run": 88.1
+            },
+            "CV_model_precision": {
+              "matilda": 73.0,
+              "run": 72.4
+            },
+            "CV_model_recall": {
+              "matilda": 4.6,
+              "run": 3.6
+            },
+            "BoxConstraint": {
+              "matilda": 0.001,
+              "run": 0.105
+            },
+            "KernelScale": {
+              "matilda": 4.11,
+              "run": 0.531
+            }
+          },
+          "bagging": {
+            "Avg_Perf_all_instances": {
+              "matilda": 0.293,
+              "run": 0.293
+            },
+            "Std_Perf_all_instances": {
+              "matilda": 2.655,
+              "run": 2.655
+            },
+            "Probability_of_good": {
+              "matilda": 0.235,
+              "run": 0.235
+            },
+            "Avg_Perf_selected_instances": {
+              "matilda": 0.02,
+              "run": 0.011
+            },
+            "Std_Perf_selected_instances": {
+              "matilda": 0.079,
+              "run": 0.032
+            },
+            "CV_model_accuracy": {
+              "matilda": 78.8,
+              "run": 79.2
+            },
+            "CV_model_precision": {
+              "matilda": 66.9,
+              "run": 70.1
+            },
+            "CV_model_recall": {
+              "matilda": 19.5,
+              "run": 19.7
+            },
+            "BoxConstraint": {
+              "matilda": 0.001,
+              "run": 0.415
+            },
+            "KernelScale": {
+              "matilda": 0.293,
+              "run": 0.896
+            }
+          },
+          "bayesian_ARD": {
+            "Avg_Perf_all_instances": {
+              "matilda": 0.358,
+              "run": 0.358
+            },
+            "Std_Perf_all_instances": {
+              "matilda": 2.839,
+              "run": 2.839
+            },
+            "Probability_of_good": {
+              "matilda": 0.297,
+              "run": 0.297
+            },
+            "Avg_Perf_selected_instances": {
+              "matilda": 0.674,
+              "run": 0.391
+            },
+            "Std_Perf_selected_instances": {
+              "matilda": 4.509,
+              "run": 3.306
+            },
+            "CV_model_accuracy": {
+              "matilda": 76.5,
+              "run": 79.6
+            },
+            "CV_model_precision": {
+              "matilda": 67.4,
+              "run": 70.4
+            },
+            "CV_model_recall": {
+              "matilda": 40.9,
+              "run": 54.4
+            },
+            "BoxConstraint": {
+              "matilda": 916.545,
+              "run": 0.866
+            },
+            "KernelScale": {
+              "matilda": 4.332,
+              "run": 0.175
+            }
+          },
+          "decision_tree": {
+            "Avg_Perf_all_instances": {
+              "matilda": 0.289,
+              "run": 0.289
+            },
+            "Std_Perf_all_instances": {
+              "matilda": 1.539,
+              "run": 1.539
+            },
+            "Probability_of_good": {
+              "matilda": 0.088,
+              "run": 0.088
+            },
+            "Avg_Perf_selected_instances": {
+              "matilda": 0.046,
+              "run": 0.057
+            },
+            "Std_Perf_selected_instances": {
+              "matilda": 0.134,
+              "run": 0.108
+            },
+            "CV_model_accuracy": {
+              "matilda": 92.5,
+              "run": 92.8
+            },
+            "CV_model_precision": {
+              "matilda": 71.1,
+              "run": 73.6
+            },
+            "CV_model_recall": {
+              "matilda": 25.3,
+              "run": 28.1
+            },
+            "BoxConstraint": {
+              "matilda": 0.001,
+              "run": 0.817
+            },
+            "KernelScale": {
+              "matilda": 0.884,
+              "run": 0.128
+            }
+          },
+          "grad_boost": {
+            "Avg_Perf_all_instances": {
+              "matilda": 0.26,
+              "run": 0.26
+            },
+            "Std_Perf_all_instances": {
+              "matilda": 1.63,
+              "run": 1.63
+            },
+            "Probability_of_good": {
+              "matilda": 0.447,
+              "run": 0.447
+            },
+            "Avg_Perf_selected_instances": {
+              "matilda": 0.113,
+              "run": 0.154
+            },
+            "Std_Perf_selected_instances": {
+              "matilda": 1.746,
+              "run": 1.885
+            },
+            "CV_model_accuracy": {
+              "matilda": 66.1,
+              "run": 67.8
+            },
+            "CV_model_precision": {
+              "matilda": 61.3,
+              "run": 63.3
+            },
+            "CV_model_recall": {
+              "matilda": 65.7,
+              "run": 67.1
+            },
+            "BoxConstraint": {
+              "matilda": 187.771,
+              "run": 1.236
+            },
+            "KernelScale": {
+              "matilda": 4.238,
+              "run": 0.55
+            }
+          },
+          "linear_svr": {
+            "Avg_Perf_all_instances": {
+              "matilda": 1.615,
+              "run": 1.615
+            },
+            "Std_Perf_all_instances": {
+              "matilda": 8.267,
+              "run": 8.267
+            },
+            "Probability_of_good": {
+              "matilda": 0.126,
+              "run": 0.126
+            },
+            "Avg_Perf_selected_instances": {
+              "matilda": NaN,
+              "run": 0.013
+            },
+            "Std_Perf_selected_instances": {
+              "matilda": NaN,
+              "run": 0.003
+            },
+            "CV_model_accuracy": {
+              "matilda": 87.4,
+              "run": 87.7
+            },
+            "CV_model_precision": {
+              "matilda": NaN,
+              "run": 66.7
+            },
+            "CV_model_recall": {
+              "matilda": 0.0,
+              "run": 4.9
+            },
+            "BoxConstraint": {
+              "matilda": 0.002,
+              "run": 0.438
+            },
+            "KernelScale": {
+              "matilda": 0.28,
+              "run": 0.33
+            }
+          },
+          "nu_svr": {
+            "Avg_Perf_all_instances": {
+              "matilda": 0.323,
+              "run": 0.323
+            },
+            "Std_Perf_all_instances": {
+              "matilda": 0.977,
+              "run": 0.977
+            },
+            "Probability_of_good": {
+              "matilda": 0.164,
+              "run": 0.164
+            },
+            "Avg_Perf_selected_instances": {
+              "matilda": 0.013,
+              "run": 0.176
+            },
+            "Std_Perf_selected_instances": {
+              "matilda": 0.0,
+              "run": 0.246
+            },
+            "CV_model_accuracy": {
+              "matilda": 83.9,
+              "run": 83.7
+            },
+            "CV_model_precision": {
+              "matilda": 69.2,
+              "run": 64.3
+            },
+            "CV_model_recall": {
+              "matilda": 3.4,
+              "run": 1.1
+            },
+            "BoxConstraint": {
+              "matilda": 0.001,
+              "run": 2.716
+            },
+            "KernelScale": {
+              "matilda": 1.282,
+              "run": 0.003
+            }
+          },
+          "random_forest": {
+            "Avg_Perf_all_instances": {
+              "matilda": 0.29,
+              "run": 0.29
+            },
+            "Std_Perf_all_instances": {
+              "matilda": 2.752,
+              "run": 2.752
+            },
+            "Probability_of_good": {
+              "matilda": 0.233,
+              "run": 0.233
+            },
+            "Avg_Perf_selected_instances": {
+              "matilda": 0.037,
+              "run": 0.014
+            },
+            "Std_Perf_selected_instances": {
+              "matilda": 0.098,
+              "run": 0.034
+            },
+            "CV_model_accuracy": {
+              "matilda": 78.0,
+              "run": 79.4
+            },
+            "CV_model_precision": {
+              "matilda": 66.8,
+              "run": 69.1
+            },
+            "CV_model_recall": {
+              "matilda": 11.2,
+              "run": 21.2
+            },
+            "BoxConstraint": {
+              "matilda": 0.002,
+              "run": 0.222
+            },
+            "KernelScale": {
+              "matilda": 0.357,
+              "run": 0.301
+            }
+          },
+          "Oracle": {
+            "Avg_Perf_all_instances": {
+              "matilda": 0.118,
+              "run": 0.118
+            },
+            "Std_Perf_all_instances": {
+              "matilda": 0.281,
+              "run": 0.281
+            },
+            "Probability_of_good": {
+              "matilda": 1.0,
+              "run": 1.0
+            },
+            "Avg_Perf_selected_instances": {
+              "matilda": NaN,
+              "run": NaN
+            },
+            "Std_Perf_selected_instances": {
+              "matilda": NaN,
+              "run": NaN
+            },
+            "CV_model_accuracy": {
+              "matilda": NaN,
+              "run": NaN
+            },
+            "CV_model_precision": {
+              "matilda": NaN,
+              "run": NaN
+            },
+            "CV_model_recall": {
+              "matilda": NaN,
+              "run": NaN
+            },
+            "BoxConstraint": {
+              "matilda": NaN,
+              "run": NaN
+            },
+            "KernelScale": {
+              "matilda": NaN,
+              "run": NaN
+            }
+          },
+          "Selector": {
+            "Avg_Perf_all_instances": {
+              "matilda": 0.258,
+              "run": 0.171
+            },
+            "Std_Perf_all_instances": {
+              "matilda": 2.485,
+              "run": 1.61
+            },
+            "Probability_of_good": {
+              "matilda": 0.562,
+              "run": 0.707
+            },
+            "Avg_Perf_selected_instances": {
+              "matilda": 0.243,
+              "run": 0.162
+            },
+            "Std_Perf_selected_instances": {
+              "matilda": 2.699,
+              "run": 1.782
+            },
+            "CV_model_accuracy": {
+              "matilda": NaN,
+              "run": NaN
+            },
+            "CV_model_precision": {
+              "matilda": 63.5,
+              "run": 77.1
+            },
+            "CV_model_recall": {
+              "matilda": 39.6,
+              "run": 50.9
+            },
+            "BoxConstraint": {
+              "matilda": NaN,
+              "run": NaN
+            },
+            "KernelScale": {
+              "matilda": NaN,
+              "run": NaN
+            }
+          }
+        },
+        "algorithm_svm": {
+          "n_rows": 4855,
+          "per_column": {
+            "adaboost": 0.9979402677651905,
+            "bagging": 0.9791967044284243,
+            "bayesian_ARD": 0.8591143151390319,
+            "decision_tree": 0.9785787847579814,
+            "grad_boost": 0.8595262615859938,
+            "linear_svr": 0.9913491246138002,
+            "nu_svr": 0.8397528321318228,
+            "random_forest": 0.9540679711637488
+          },
+          "cells_differing": 2624
+        },
+        "portfolio_svm_agreement": 0.6243048403707518
+      },
+      "TRACE": {
+        "footprint_performance": {
+          "adaboost": {
+            "Area_Good_Normalized": {
+              "matilda": 0.005,
+              "run": 0.002
+            },
+            "Density_Good_Normalized": {
+              "matilda": 1.951,
+              "run": 0.0
+            },
+            "Purity_Good": {
+              "matilda": 0.625,
+              "run": 0.0
+            },
+            "Area_Best_Normalized": {
+              "matilda": 0.0,
+              "run": 0.0
+            },
+            "Density_Best_Normalized": {
+              "matilda": 0.0,
+              "run": 0.0
+            },
+            "Purity_Best": {
+              "matilda": 0.0,
+              "run": 0.0
+            }
+          },
+          "bagging": {
+            "Area_Good_Normalized": {
+              "matilda": 0.01,
+              "run": 0.002
+            },
+            "Density_Good_Normalized": {
+              "matilda": 1.08,
+              "run": 1.102
+            },
+            "Purity_Good": {
+              "matilda": 0.833,
+              "run": 0.667
+            },
+            "Area_Best_Normalized": {
+              "matilda": 0.06,
+              "run": 0.0
+            },
+            "Density_Best_Normalized": {
+              "matilda": 1.093,
+              "run": 0.0
+            },
+            "Purity_Best": {
+              "matilda": 0.315,
+              "run": 0.0
+            }
+          },
+          "bayesian_ARD": {
+            "Area_Good_Normalized": {
+              "matilda": 0.377,
+              "run": 0.163
+            },
+            "Density_Good_Normalized": {
+              "matilda": 0.24,
+              "run": 0.2
+            },
+            "Purity_Good": {
+              "matilda": 0.868,
+              "run": 0.949
+            },
+            "Area_Best_Normalized": {
+              "matilda": 0.349,
+              "run": 0.182
+            },
+            "Density_Best_Normalized": {
+              "matilda": 0.261,
+              "run": 0.398
+            },
+            "Purity_Best": {
+              "matilda": 0.807,
+              "run": 0.853
+            }
+          },
+          "decision_tree": {
+            "Area_Good_Normalized": {
+              "matilda": 0.003,
+              "run": 0.004
+            },
+            "Density_Good_Normalized": {
+              "matilda": 0.415,
+              "run": 0.119
+            },
+            "Purity_Good": {
+              "matilda": 1.0,
+              "run": 0.5
+            },
+            "Area_Best_Normalized": {
+              "matilda": 0.067,
+              "run": 0.0
+            },
+            "Density_Best_Normalized": {
+              "matilda": 0.777,
+              "run": 0.0
+            },
+            "Purity_Best": {
+              "matilda": 0.416,
+              "run": 0.0
+            }
+          },
+          "grad_boost": {
+            "Area_Good_Normalized": {
+              "matilda": 0.773,
+              "run": 0.006
+            },
+            "Density_Good_Normalized": {
+              "matilda": 1.209,
+              "run": 0.066
+            },
+            "Purity_Good": {
+              "matilda": 0.476,
+              "run": 0.5
+            },
+            "Area_Best_Normalized": {
+              "matilda": 0.561,
+              "run": 0.001
+            },
+            "Density_Best_Normalized": {
+              "matilda": 1.454,
+              "run": 0.167
+            },
+            "Purity_Best": {
+              "matilda": 0.415,
+              "run": 0.0
+            }
+          },
+          "linear_svr": {
+            "Area_Good_Normalized": {
+              "matilda": 0.01,
+              "run": 0.01
+            },
+            "Density_Good_Normalized": {
+              "matilda": 0.585,
+              "run": 0.061
+            },
+            "Purity_Good": {
+              "matilda": 0.69,
+              "run": 0.333
+            },
+            "Area_Best_Normalized": {
+              "matilda": 0.011,
+              "run": 0.001
+            },
+            "Density_Best_Normalized": {
+              "matilda": 0.423,
+              "run": 0.203
+            },
+            "Purity_Best": {
+              "matilda": 0.636,
+              "run": 0.0
+            }
+          },
+          "nu_svr": {
+            "Area_Good_Normalized": {
+              "matilda": 0.02,
+              "run": 0.007
+            },
+            "Density_Good_Normalized": {
+              "matilda": 0.254,
+              "run": 0.229
+            },
+            "Purity_Good": {
+              "matilda": 0.667,
+              "run": 0.5
+            },
+            "Area_Best_Normalized": {
+              "matilda": 0.008,
+              "run": 0.004
+            },
+            "Density_Best_Normalized": {
+              "matilda": 0.502,
+              "run": 0.048
+            },
+            "Purity_Best": {
+              "matilda": 0.684,
+              "run": 0.0
+            }
+          },
+          "random_forest": {
+            "Area_Good_Normalized": {
+              "matilda": 0.027,
+              "run": 0.005
+            },
+            "Density_Good_Normalized": {
+              "matilda": 0.992,
+              "run": 0.304
+            },
+            "Purity_Good": {
+              "matilda": 0.713,
+              "run": 0.75
+            },
+            "Area_Best_Normalized": {
+              "matilda": 0.018,
+              "run": 0.0
+            },
+            "Density_Best_Normalized": {
+              "matilda": 0.484,
+              "run": 0.0
+            },
+            "Purity_Best": {
+              "matilda": 0.39,
+              "run": 0.0
+            }
+          }
+        },
+        "polygon_iou_orthogonal": {
+          "footprint_adaboost_good.csv": 0.0,
+          "footprint_bagging_good.csv": 0.0,
+          "footprint_bayesian_ARD_best.csv": 0.27244483303614025,
+          "footprint_bayesian_ARD_good.csv": 0.30703296930748264,
+          "footprint_decision_tree_good.csv": 0.0,
+          "footprint_grad_boost_best.csv": 0.0,
+          "footprint_grad_boost_good.csv": 0.003971419544991528,
+          "footprint_linear_svr_best.csv": 0.0,
+          "footprint_linear_svr_good.csv": 0.0,
+          "footprint_nu_svr_best.csv": 0.0,
+          "footprint_nu_svr_good.csv": 0.0,
+          "footprint_random_forest_good.csv": 0.0
+        }
+      },
+      "TRACE_isolation": {
+        "run_z": {
+          "trace_space": {
+            "area": 14.290476982349368,
+            "density": 336.16792539070434
+          },
+          "footprints": {
+            "good:adaboost": {
+              "run": [
+                0.002,
+                0.0,
+                0.0
+              ],
+              "matilda": [
+                0.005,
+                1.951,
+                0.625
+              ],
+              "max_abs_diff": 1.951
+            },
+            "good:bagging": {
+              "run": [
+                0.002,
+                1.102,
+                0.667
+              ],
+              "matilda": [
+                0.01,
+                1.08,
+                0.833
+              ],
+              "max_abs_diff": 0.16599999999999993
+            },
+            "good:bayesian_ARD": {
+              "run": [
+                0.163,
+                0.2,
+                0.949
+              ],
+              "matilda": [
+                0.377,
+                0.24,
+                0.868
+              ],
+              "max_abs_diff": 0.214
+            },
+            "good:decision_tree": {
+              "run": [
+                0.004,
+                0.119,
+                0.5
+              ],
+              "matilda": [
+                0.003,
+                0.415,
+                1.0
+              ],
+              "max_abs_diff": 0.5
+            },
+            "good:grad_boost": {
+              "run": [
+                0.006,
+                0.066,
+                0.5
+              ],
+              "matilda": [
+                0.773,
+                1.209,
+                0.476
+              ],
+              "max_abs_diff": 1.143
+            },
+            "good:linear_svr": {
+              "run": [
+                0.01,
+                0.061,
+                0.333
+              ],
+              "matilda": [
+                0.01,
+                0.585,
+                0.69
+              ],
+              "max_abs_diff": 0.524
+            },
+            "good:nu_svr": {
+              "run": [
+                0.007,
+                0.229,
+                0.5
+              ],
+              "matilda": [
+                0.02,
+                0.254,
+                0.667
+              ],
+              "max_abs_diff": 0.16700000000000004
+            },
+            "good:random_forest": {
+              "run": [
+                0.005,
+                0.304,
+                0.75
+              ],
+              "matilda": [
+                0.027,
+                0.992,
+                0.713
+              ],
+              "max_abs_diff": 0.688
+            },
+            "best:adaboost": {
+              "run": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "matilda": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max_abs_diff": 0.0
+            },
+            "best:bagging": {
+              "run": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "matilda": [
+                0.06,
+                1.093,
+                0.315
+              ],
+              "max_abs_diff": 1.093
+            },
+            "best:bayesian_ARD": {
+              "run": [
+                0.182,
+                0.398,
+                0.853
+              ],
+              "matilda": [
+                0.349,
+                0.261,
+                0.807
+              ],
+              "max_abs_diff": 0.16699999999999998
+            },
+            "best:decision_tree": {
+              "run": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "matilda": [
+                0.067,
+                0.777,
+                0.416
+              ],
+              "max_abs_diff": 0.777
+            },
+            "best:grad_boost": {
+              "run": [
+                0.001,
+                0.167,
+                0.0
+              ],
+              "matilda": [
+                0.561,
+                1.454,
+                0.415
+              ],
+              "max_abs_diff": 1.287
+            },
+            "best:linear_svr": {
+              "run": [
+                0.001,
+                0.203,
+                0.0
+              ],
+              "matilda": [
+                0.011,
+                0.423,
+                0.636
+              ],
+              "max_abs_diff": 0.636
+            },
+            "best:nu_svr": {
+              "run": [
+                0.004,
+                0.048,
+                0.0
+              ],
+              "matilda": [
+                0.008,
+                0.502,
+                0.684
+              ],
+              "max_abs_diff": 0.684
+            },
+            "best:random_forest": {
+              "run": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "matilda": [
+                0.018,
+                0.484,
+                0.39
+              ],
+              "max_abs_diff": 0.484
+            }
+          },
+          "max_abs_diff": 1.951
+        },
+        "matilda_coordinates": {
+          "trace_space": {
+            "area": 23.33996656773997,
+            "density": 206.12711616518195
+          },
+          "footprints": {
+            "good:adaboost": {
+              "run": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "matilda": [
+                0.005,
+                1.951,
+                0.625
+              ],
+              "max_abs_diff": 1.951
+            },
+            "good:bagging": {
+              "run": [
+                0.016,
+                0.892,
+                0.794
+              ],
+              "matilda": [
+                0.01,
+                1.08,
+                0.833
+              ],
+              "max_abs_diff": 0.18800000000000006
+            },
+            "good:bayesian_ARD": {
+              "run": [
+                0.227,
+                0.342,
+                0.866
+              ],
+              "matilda": [
+                0.377,
+                0.24,
+                0.868
+              ],
+              "max_abs_diff": 0.15
+            },
+            "good:decision_tree": {
+              "run": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "matilda": [
+                0.003,
+                0.415,
+                1.0
+              ],
+              "max_abs_diff": 1.0
+            },
+            "good:grad_boost": {
+              "run": [
+                0.005,
+                0.077,
+                0.5
+              ],
+              "matilda": [
+                0.773,
+                1.209,
+                0.476
+              ],
+              "max_abs_diff": 1.1320000000000001
+            },
+            "good:linear_svr": {
+              "run": [
+                0.007,
+                0.029,
+                0.0
+              ],
+              "matilda": [
+                0.01,
+                0.585,
+                0.69
+              ],
+              "max_abs_diff": 0.69
+            },
+            "good:nu_svr": {
+              "run": [
+                0.005,
+                0.128,
+                0.333
+              ],
+              "matilda": [
+                0.02,
+                0.254,
+                0.667
+              ],
+              "max_abs_diff": 0.334
+            },
+            "good:random_forest": {
+              "run": [
+                0.01,
+                1.543,
+                0.781
+              ],
+              "matilda": [
+                0.027,
+                0.992,
+                0.713
+              ],
+              "max_abs_diff": 0.5509999999999999
+            },
+            "best:adaboost": {
+              "run": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "matilda": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max_abs_diff": 0.0
+            },
+            "best:bagging": {
+              "run": [
+                0.0,
+                0.864,
+                1.0
+              ],
+              "matilda": [
+                0.06,
+                1.093,
+                0.315
+              ],
+              "max_abs_diff": 0.685
+            },
+            "best:bayesian_ARD": {
+              "run": [
+                0.189,
+                0.398,
+                0.851
+              ],
+              "matilda": [
+                0.349,
+                0.261,
+                0.807
+              ],
+              "max_abs_diff": 0.15999999999999998
+            },
+            "best:decision_tree": {
+              "run": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "matilda": [
+                0.067,
+                0.777,
+                0.416
+              ],
+              "max_abs_diff": 0.777
+            },
+            "best:grad_boost": {
+              "run": [
+                0.001,
+                0.163,
+                0.0
+              ],
+              "matilda": [
+                0.561,
+                1.454,
+                0.415
+              ],
+              "max_abs_diff": 1.291
+            },
+            "best:linear_svr": {
+              "run": [
+                0.001,
+                0.14,
+                1.0
+              ],
+              "matilda": [
+                0.011,
+                0.423,
+                0.636
+              ],
+              "max_abs_diff": 0.364
+            },
+            "best:nu_svr": {
+              "run": [
+                0.004,
+                0.098,
+                0.0
+              ],
+              "matilda": [
+                0.008,
+                0.502,
+                0.684
+              ],
+              "max_abs_diff": 0.684
+            },
+            "best:random_forest": {
+              "run": [
+                0.003,
+                0.0,
+                0.0
+              ],
+              "matilda": [
+                0.018,
+                0.484,
+                0.39
+              ],
+              "max_abs_diff": 0.484
+            }
+          },
+          "max_abs_diff": 1.951
+        },
+        "run_x_times_matilda_a": {
+          "trace_space": {
+            "area": 23.33843298422716,
+            "density": 206.14066091118556
+          },
+          "footprints": {
+            "good:adaboost": {
+              "run": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "matilda": [
+                0.005,
+                1.951,
+                0.625
+              ],
+              "max_abs_diff": 1.951
+            },
+            "good:bagging": {
+              "run": [
+                0.016,
+                0.892,
+                0.794
+              ],
+              "matilda": [
+                0.01,
+                1.08,
+                0.833
+              ],
+              "max_abs_diff": 0.18800000000000006
+            },
+            "good:bayesian_ARD": {
+              "run": [
+                0.227,
+                0.342,
+                0.866
+              ],
+              "matilda": [
+                0.377,
+                0.24,
+                0.868
+              ],
+              "max_abs_diff": 0.15
+            },
+            "good:decision_tree": {
+              "run": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "matilda": [
+                0.003,
+                0.415,
+                1.0
+              ],
+              "max_abs_diff": 1.0
+            },
+            "good:grad_boost": {
+              "run": [
+                0.005,
+                0.077,
+                0.5
+              ],
+              "matilda": [
+                0.773,
+                1.209,
+                0.476
+              ],
+              "max_abs_diff": 1.1320000000000001
+            },
+            "good:linear_svr": {
+              "run": [
+                0.007,
+                0.029,
+                0.0
+              ],
+              "matilda": [
+                0.01,
+                0.585,
+                0.69
+              ],
+              "max_abs_diff": 0.69
+            },
+            "good:nu_svr": {
+              "run": [
+                0.005,
+                0.128,
+                0.333
+              ],
+              "matilda": [
+                0.02,
+                0.254,
+                0.667
+              ],
+              "max_abs_diff": 0.334
+            },
+            "good:random_forest": {
+              "run": [
+                0.01,
+                1.543,
+                0.781
+              ],
+              "matilda": [
+                0.027,
+                0.992,
+                0.713
+              ],
+              "max_abs_diff": 0.5509999999999999
+            },
+            "best:adaboost": {
+              "run": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "matilda": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "max_abs_diff": 0.0
+            },
+            "best:bagging": {
+              "run": [
+                0.0,
+                0.864,
+                1.0
+              ],
+              "matilda": [
+                0.06,
+                1.093,
+                0.315
+              ],
+              "max_abs_diff": 0.685
+            },
+            "best:bayesian_ARD": {
+              "run": [
+                0.189,
+                0.398,
+                0.851
+              ],
+              "matilda": [
+                0.349,
+                0.261,
+                0.807
+              ],
+              "max_abs_diff": 0.15999999999999998
+            },
+            "best:decision_tree": {
+              "run": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "matilda": [
+                0.067,
+                0.777,
+                0.416
+              ],
+              "max_abs_diff": 0.777
+            },
+            "best:grad_boost": {
+              "run": [
+                0.001,
+                0.163,
+                0.0
+              ],
+              "matilda": [
+                0.561,
+                1.454,
+                0.415
+              ],
+              "max_abs_diff": 1.291
+            },
+            "best:linear_svr": {
+              "run": [
+                0.001,
+                0.14,
+                1.0
+              ],
+              "matilda": [
+                0.011,
+                0.423,
+                0.636
+              ],
+              "max_abs_diff": 0.364
+            },
+            "best:nu_svr": {
+              "run": [
+                0.004,
+                0.098,
+                0.0
+              ],
+              "matilda": [
+                0.008,
+                0.502,
+                0.684
+              ],
+              "max_abs_diff": 0.684
+            },
+            "best:random_forest": {
+              "run": [
+                0.003,
+                0.0,
+                0.0
+              ],
+              "matilda": [
+                0.018,
+                0.484,
+                0.39
+              ],
+              "max_abs_diff": 0.484
+            }
+          },
+          "max_abs_diff": 1.951
+        }
+      }
+    }
+  ]
+}

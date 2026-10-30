@@ -13,6 +13,7 @@ Writes reports/regression/ours_vs_matilda.png.
 """
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -61,14 +62,18 @@ def main(argv=None):
     ink, muted, surface = "#0b0b0b", "#52514e", "#fcfcfb"
     cmap = LinearSegmentedColormap.from_list("blue", RAMP)
     t_o, t_l = np.asarray(o["matrix"]), np.asarray(li["matrix"])
+    info = args.run / "run_info.json"
+    mode = (json.loads(info.read_text()).get("perf_boxcox", {}).get("mode", "instancespace")
+            if info.is_file() else "instancespace")
+    y_norm = "Y bruto" if mode.startswith("raw") else "Y relativo"
     panels = [
         (zm, bm, "MATILDA (página de regressão)", None),
-        (zr, br, "Nosso engine, como gravado", None),
+        (zr, br, f"Nosso engine, como gravado ({y_norm})", None),
         (ortho, [b @ t_o for b in br], "Nosso, após o melhor alinhamento ortogonal",
-         f"resíduo relativo {br_num(o['relative_residual'])}; rotação {o['angle_deg']:.0f}°"
+         f"resíduo relativo {br_num(o['relative_residual'], 4)}; rotação {o['angle_deg']:.0f}°"
          + (", com reflexão" if o["reflection"] else "")),
         (linear, [b @ t_l for b in br], "Nosso, após o melhor mapa linear 2x2",
-         f"resíduo relativo {br_num(li['relative_residual'])}; valores singulares "
+         f"resíduo relativo {br_num(li['relative_residual'], 4)}; valores singulares "
          + " e ".join(br_num(s, 2) for s in li["singular_values"])),
     ]
     fig, axes = plt.subplots(2, 2, figsize=(12, 11), facecolor=surface)
