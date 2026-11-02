@@ -155,3 +155,135 @@ def test_engine_writes_the_invariant_frame(iris_run):
 def test_runner_command():
     assert "--invariant-trace" not in runner.command("m.csv", "out", {})
     assert runner.command("m.csv", "out", {}, invariant_trace=True)[-1] == "--invariant-trace"
+
+
+# --------------------------------------------------------------------------- #
+# near duplicates in the invariant frame (reports/regression/trace_robustness.md, 4a)
+# --------------------------------------------------------------------------- #
+NEAR_DUPLICATES = ROOT / "tests" / "data" / "invariant_trace_near_duplicates.npz"
+
+
+@pytest.fixture(scope="module")
+def noisy_regression():
+    """Two clouds of the regression robustness test (7,693 instances, the MATILDA
+    page's projection of our PRELIM plus Gaussian noise of 1e-8 of the cloud's
+    amplitude, seeds 15 and 18) in which, without the merge, the 31 duplicated
+    instances end 1-2e-8 apart on the frame's 1e-8 grid, qhull drops one of them
+    as coplanar and the alpha shape of the whole space is empty."""
+    data = np.load(NEAR_DUPLICATES)
+    return {"y_bin": data["y_bin"], "clouds": {15: data["z_seed15"], 18: data["z_seed18"]}}
+
+
+def _old_frame(z, y_bin):
+    """The frame before the near-duplicate merge: whitening, orientation,
+    reflection, rounding (no merge)."""
+    mean, w = engine.whitening(z)
+    zw = (np.asarray(z, dtype=float) - mean) @ w
+    rot, _ = engine.orientation(zw, y_bin)
+    zo = engine.rotate(zw, rot) if rot is not None else zw
+    from scipy import stats
+    if stats.skew(zo @ engine.DIAGONAL_45) > engine.REFLECTION_TIE:
+        zo = engine.rotate(zo, engine.MIRROR_135)
+    return np.round(zo, engine.FRAME_DECIMALS)
+
+
+@pytest.mark.parametrize("seed", [15, 18])
+def test_near_duplicates_do_not_empty_the_alpha_shape(noisy_regression, seed):
+    from instancespace.utils.alpha_shape import legacy_alpha_shape
+    z, y_bin = noisy_regression["clouds"][seed], noisy_regression["y_bin"]
+    z_inv, rec = engine.invariant_frame(z, y_bin)
+    assert z_inv.shape == z.shape                                   # no instance removed
+    # the alpha shape of every instance (no DBSCAN) has the area of the clean cloud, not 0
+    unique = np.unique(z_inv, axis=0)
+    assert legacy_alpha_shape(unique, 2.15).area == pytest.approx(14.70, abs=0.01)
+    # positions closer than the tolerance no longer exist, and the record says so
+    from scipy.spatial import cKDTree
+    assert not cKDTree(unique).query_pairs(engine.NEAR_DUPLICATE_MERGE_TOLERANCE)
+    merged = rec["near_duplicates"]
+    assert merged["tolerance"] == engine.NEAR_DUPLICATE_MERGE_TOLERANCE
+    assert merged["points_merged"] > 0 and merged["groups"] > 0
+
+
+@pytest.mark.slow
+def test_near_duplicates_space_footprint(noisy_regression):
+    """The space footprint through InvariantTrace.build (DBSCAN, alpha shape,
+    simplify, smoothing): the area of the clean cloud, 13.74."""
+    z, y_bin = noisy_regression["clouds"][15], noisy_regression["y_bin"]
+    z_inv, _ = engine.invariant_frame(z, y_bin)
+    opts = InstanceSpaceOptions.from_dict(json.loads(json.dumps(engine.DEFAULT_OPTIONS)))
+    stage = engine.InvariantTrace(z_inv, y_bin, np.zeros(len(z), int), np.ones(len(z), bool),
+                                  [f"a{i}" for i in range(y_bin.shape[1])],
+                                  opts.trace, opts.parallel, opts.general)
+    space = stage.build(np.ones(len(z), bool))
+    assert space.area == pytest.approx(13.74, abs=0.01)
+
+
+def test_merge_touches_only_near_duplicates():
+    rng = np.random.default_rng(0)
+    z = rng.normal(size=(60, 2))
+    z[1] = z[0] + np.array([3e-7, -2e-7])        # a near-duplicate pair: merged
+    z[2] = z[0] + np.array([-4e-7, 1e-7])        # ... a group of three
+    z[3] = z[3]                                  # untouched
+    z[4] = z[5]                                  # an identical pair: not a merge
+    z[6] = z[7] + np.array([2e-6, 0.0])          # farther than the tolerance: not merged
+    merged, rec = engine.merge_near_duplicates(z, 1e-6)
+    assert merged.shape == z.shape
+    assert rec == {"tolerance": 1e-6, "groups": 1, "positions_merged": 3, "points_merged": 3,
+                   "max_shift": pytest.approx(rec["max_shift"], abs=0)}
+    assert rec["max_shift"] < 1e-6
+    assert np.array_equal(merged[0], merged[1]) and np.array_equal(merged[0], merged[2])
+    np.testing.assert_array_equal(merged[0], z[:3].mean(axis=0))
+    untouched = np.ones(len(z), bool)
+    untouched[:3] = False
+    np.testing.assert_array_equal(merged[untouched], z[untouched])
+
+
+def test_frame_unchanged_without_near_duplicates(iris):
+    """Clouds without distinct positions closer than the tolerance (iris has
+    identical instances, which are not moved): the frame is bit-identical to the
+    one before the merge existed, so counts, densities and purities are the same."""
+    z_inv, rec = engine.invariant_frame(iris["z"], iris["y_bin"])
+    assert rec["near_duplicates"]["points_merged"] == 0
+    np.testing.assert_array_equal(z_inv, _old_frame(iris["z"], iris["y_bin"]))
+
+
+# --------------------------------------------------------------------------- #
+# reflection: statistical warning by bootstrap standard error
+# --------------------------------------------------------------------------- #
+def test_reflection_bootstrap_is_recorded_and_reproducible(iris):
+    _, rec_a = engine.invariant_frame(iris["z"], iris["y_bin"])
+    _, rec_b = engine.invariant_frame(iris["z"], iris["y_bin"])
+    r = rec_a["reflection"]
+    assert r["bootstrap"]["n_resamples"] == engine.REFLECTION_BOOTSTRAP_RESAMPLES
+    assert r["bootstrap"]["seed"] == engine.REFLECTION_BOOTSTRAP_SEED
+    assert r["bootstrap"]["se"] > 0
+    assert r["bootstrap"]["ratio"] == pytest.approx(abs(r["value_before"]) / r["bootstrap"]["se"])
+    assert 0 <= r["bootstrap"]["flip_fraction"] <= 1
+    assert rec_a["reflection"] == rec_b["reflection"]
+    # iris: skewness -0.44, about 2.4 standard errors from zero: no warning
+    assert r["bootstrap"]["ratio"] > engine.REFLECTION_WARNING_RATIO
+    assert rec_a["warning"] is None
+    assert not r["tie"]
+
+
+def test_reflection_warning_when_the_skewness_is_within_two_errors():
+    rng = np.random.default_rng(3)
+    z = rng.normal(size=(300, 2))                       # no skewness in the population
+    y_bin = rng.random((300, 4)) < np.linspace(0.2, 0.8, 300)[:, None]
+    _, rec = engine.invariant_frame(z, y_bin)
+    r = rec["reflection"]
+    assert not r["tie"] and r["bootstrap"]["ratio"] < engine.REFLECTION_WARNING_RATIO
+    assert "not statistically determined" in rec["warning"]
+    assert r["bootstrap"]["flip_fraction"] > 0
+
+
+def test_reflection_tie_guard_still_exact():
+    """An exactly mirror-symmetric cloud: skewness 0, tie, no bootstrap warning text."""
+    rng = np.random.default_rng(1)
+    half = rng.normal(size=(100, 2))
+    z = np.vstack([half, engine.rotate(half, engine.MIRROR_135)])
+    y_bin = np.vstack([np.ones((100, 2), bool), np.zeros((100, 2), bool)])
+    y_bin = np.vstack([y_bin[:100], y_bin[:100]])      # symmetric labels too
+    _, rec = engine.invariant_frame(z, y_bin)
+    assert rec["reflection"]["tie"] and not rec["reflection"]["applied"]
+    assert "undetermined" in rec["warning"]

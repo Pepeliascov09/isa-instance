@@ -182,8 +182,12 @@ instancespace 0.3.0 bug in `save_to_csv`; see
 default) runs TRACE on the centred, whitened, oriented and reflection-fixed
 coordinates with an isotropic DBSCAN radius and canonical polygon rings, so the
 footprints do not depend on the scale, shear, rotation or reflection of the
-projection; see [`docs/output_format.md`](docs/output_format.md#invariant-trace)
-and `scripts/trace_invariant.py`.
+projection. Positions closer than 1e-6 in that frame are merged (qhull would
+otherwise drop one of them and empty the space footprint) and `run_info.json`
+warns when the reflection's skewness is within 2 bootstrap standard errors of
+zero; see [`docs/output_format.md`](docs/output_format.md#invariant-trace),
+`scripts/trace_invariant.py` and `scripts/trace_robustness.py` (noise, PILOT
+seeds and reflection robustness, `reports/regression/trace_robustness.md`).
 
 ## Running ISA on a new metadata
 

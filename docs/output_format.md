@@ -419,12 +419,29 @@ axis-aligned bounding box (`stages/trace.py:1437-1440`). With the option:
    45-degree diagonal, `z @ (1, 1)/sqrt(2)`, which the mirror about the
    135-degree line (the line of the bad centroid) negates: when it is positive
    the frame is mirrored, so the value is never positive. A skewness within
-   1e-12 of zero is a tie: no mirror, `reflection.tie = true` and a warning in
-   `invariant_trace.warning`. The result is rounded to 8 decimals
+   1e-12 of zero is a tie (exact symmetry): no mirror, `reflection.tie = true`
+   and a warning in `invariant_trace.warning`. The statistic's standard error
+   is estimated by bootstrap (`reflection.bootstrap`: 500 resamples of the
+   instances with replacement, seed 0, the whole frame recomputed on each;
+   `se`, `ratio` = |skewness| / SE, `flip_fraction` = resamples with the other
+   sign, `skipped` = resamples with a singular covariance); when the ratio is
+   below 2 the mirror is not statistically determined (another sample of
+   instances could flip it) and `invariant_trace.warning` says so;
+4. distinct positions closer than 1e-6 (whitened units; single linkage) are
+   **merged** into the mean of their points, no instance removed
+   (`near_duplicates`: `tolerance`, `groups`, `positions_merged`,
+   `points_merged`, `max_shift`). Without this, instances with identical
+   features that a perturbation separates by 1-2e-8 make qhull drop one of
+   them as coplanar, `AlphaShape2D.from_points` returns `None` and the alpha
+   shape of the whole space is empty (every normalized area 0; 3 of 20 noisy
+   clouds at 1e-8 of the amplitude in `reports/regression/trace_robustness.md`,
+   `tests/test_invariant_trace.py`). Then the result is rounded to 8 decimals
    (`decimals`), so that the floating-point noise of the map (about 1e-15)
    never reaches TRACE's point-in-polygon counts, whose discrete decisions
-   (purity of an intersection, pruning of a triangle) it would otherwise flip;
-4. TRACE runs on that z with two changes (`isaspace.engine.InvariantTrace`,
+   (purity of an intersection, pruning of a triangle) it could otherwise flip;
+   the merge does not replace the rounding (different purpose: the merge acts
+   at 1e-6, the rounding makes two frames that differ by 1e-15 bit-identical);
+5. TRACE runs on that z with two changes (`isaspace.engine.InvariantTrace`,
    everything else as `stages/trace.py`): the DBSCAN radius uses Daszykowski's
    formula with the area of the **minimum-area bounding rectangle** instead of
    the axis-aligned box (the same quantity in the frame that minimizes it;
@@ -444,7 +461,8 @@ only rotates `coordinates.csv`, the CLOISTER bounds and
 `projection_matrix.csv`. The interface draws the footprints over
 `coordinates_trace.csv`, as with jitter.
 
-Verified (`tests/test_invariant_trace.py`, `scripts/trace_invariant.py`): the
+Verified (`tests/test_invariant_trace.py`, `scripts/trace_invariant.py`,
+`scripts/trace_robustness.py`): the
 summary is the same to 1e-9 under determinant-1 stretches, shears, rotations
 of 30, 90 and 180 degrees, a reflection and their compositions; without the
 option every one of them changes it. The option changes the footprints of
@@ -454,8 +472,10 @@ average, up to 0.11), because the whitened frame is another frame.
 `run_info.json["invariant_trace"]`: `enabled`; `whitening` (`mean`, `matrix`,
 `rule`); `orientation` (`applied`, `angle_deg`, `n_instances_bad`,
 `gradient_r2`, `reason_not_applied`); `reflection` (`statistic`, `rule`,
-`value_before`, `value_after`, `applied`, `tie`); `trace` (`dbscan_radius`,
-`rings`, `replaces`); `warning`. With `--upstream-compat`,
+`value_before`, `value_after`, `applied`, `tie`, `bootstrap`);
+`near_duplicates` (`tolerance`, `groups`, `positions_merged`, `points_merged`,
+`max_shift`, `rule`); `trace` (`dbscan_radius`, `rings`, `replaces`);
+`warning` (tie, or skewness within 2 bootstrap standard errors of zero). With `--upstream-compat`,
 `upstream_compat.identical_to` is `null` and `not_identical_because` says why.
 
 ## Instance subsets

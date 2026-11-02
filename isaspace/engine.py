@@ -109,12 +109,17 @@ bounding box. With the option, the z TRACE uses is (1) centred and whitened
 (covariance = identity), (2) rotated by the standard orientation (the bad
 centroid at 135 degrees), (3) reflected about the 135-degree line when the
 skewness of the coordinate along the 45-degree diagonal is positive (so the
-sign is always non-positive; an exact zero is left as is and recorded), (4)
-rounded to 8 decimals, so that the floating-point noise of the map never
-reaches TRACE's point-in-polygon counts; and TRACE runs with the DBSCAN
-radius from the minimum-area bounding rectangle and the rings in canonical
-form (counter-clockwise, starting at the vertex farthest from the ring's
-centroid) before simplify and triangulate. That z
+sign is always non-positive; an exact zero is a tie, left as is and recorded,
+and a skewness within 2 bootstrap standard errors of zero, the instances
+resampled with a fixed seed, is a warning: the mirror is not statistically
+determined), (4) its distinct positions closer than 1e-6 (whitened units) are
+merged into the mean of their points, no instance removed, because qhull drops
+a point 1-2e-8 from another as coplanar and the alpha shape of the whole space
+then comes out empty, and (5) rounded to 8 decimals, so that the
+floating-point noise of the map never reaches TRACE's point-in-polygon counts;
+and TRACE runs with the DBSCAN radius from the minimum-area bounding rectangle
+and the rings in canonical form (counter-clockwise, starting at the vertex
+farthest from the ring's centroid) before simplify and triangulate. That z
 goes to coordinates_trace.csv and the footprints are in its frame; the
 post-hoc orientation only touches coordinates.csv and the CLOISTER bounds.
 Recorded in ``run_info.json["invariant_trace"]``.
@@ -442,6 +447,13 @@ REFLECTION_TIE = 1e-12
 RING_DECIMALS = 12
 FRAME_DECIMALS = 8      # the invariant z is rounded: the map's float noise (~1e-15)
                         # must not reach TRACE's point-in-polygon counts
+NEAR_DUPLICATE_MERGE_TOLERANCE = 1e-6   # whitened units: distinct positions closer than
+                                        # this are merged before the rounding (qhull drops
+                                        # a point 1-2e-8 from another as coplanar and the
+                                        # alpha shape of the whole space comes out empty)
+REFLECTION_BOOTSTRAP_RESAMPLES = 500
+REFLECTION_BOOTSTRAP_SEED = 0
+REFLECTION_WARNING_RATIO = 2.0          # warn when |skewness| < ratio x bootstrap SE
 
 
 def whitening(z):
@@ -455,18 +467,109 @@ def whitening(z):
     return mean, vecs @ np.diag(vals ** -0.5) @ vecs.T
 
 
-def invariant_frame(z, y_bin):
-    """z centred, whitened, in the standard orientation and with the reflection
-    fixed by the sign of the skewness along the 45-degree diagonal (see
-    "Invariant TRACE" in the module docstring). Returns (z, record)."""
+def merge_near_duplicates(z, tolerance):
+    """Distinct positions of z closer than `tolerance` (single linkage) replaced
+    by the mean of their points; no row is removed. Identical points are not a
+    merge (they do not move). Returns (z, record)."""
+    z = np.asarray(z, dtype=float)
+    positions, inverse = np.unique(z, axis=0, return_inverse=True)
+    inverse = np.asarray(inverse).ravel()
+    record = {"tolerance": tolerance, "groups": 0, "positions_merged": 0, "points_merged": 0,
+              "max_shift": 0.0}
+    if len(positions) < 2:
+        return z.copy(), record
+    pairs = cKDTree(positions).query_pairs(tolerance)
+    if not pairs:
+        return z.copy(), record
+    parent = np.arange(len(positions))
+
+    def root(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i, j in pairs:
+        parent[root(i)] = root(j)
+    roots = np.array([root(i) for i in range(len(positions))])
+    out = z.copy()
+    for r in np.unique(roots):
+        members = np.flatnonzero(roots == r)
+        if len(members) < 2:
+            continue
+        rows = np.flatnonzero(np.isin(inverse, members))
+        mean = z[rows].mean(axis=0)
+        record["max_shift"] = max(record["max_shift"],
+                                  float(np.max(np.linalg.norm(z[rows] - mean, axis=1))))
+        out[rows] = mean
+        record["groups"] += 1
+        record["positions_merged"] += int(len(members))
+        record["points_merged"] += int(len(rows))
+    return out, record
+
+
+def _oriented_frame(z, y_bin):
+    """(z centred, whitened and in the standard orientation; its skewness along
+    the 45-degree diagonal; orientation record; whitening mean and matrix)."""
     mean, w = whitening(z)
     zw = (np.asarray(z, dtype=float) - mean) @ w
     rot, orient_info = orientation(zw, y_bin)
     zo = rotate(zw, rot) if rot is not None else zw
-    skew = float(stats.skew(zo @ DIAGONAL_45))
+    return zo, float(stats.skew(zo @ DIAGONAL_45)), orient_info, mean, w
+
+
+def reflection_bootstrap(z, y_bin, skew, n_resamples=REFLECTION_BOOTSTRAP_RESAMPLES,
+                         seed=REFLECTION_BOOTSTRAP_SEED):
+    """Bootstrap of the reflection statistic: the instances are resampled with
+    replacement and the whole frame (whitening, orientation, skewness) is
+    recomputed. Returns the standard error, |skew| / SE and the fraction of
+    resamples whose sign differs from `skew`'s (resamples with a singular
+    covariance are skipped and counted)."""
+    z = np.asarray(z, dtype=float)
+    y_bin = np.asarray(y_bin, dtype=bool)
+    rng = np.random.default_rng(seed)
+    values, skipped = [], 0
+    for _ in range(n_resamples):
+        idx = rng.integers(0, len(z), len(z))
+        try:
+            values.append(_oriented_frame(z[idx], y_bin[idx])[1])
+        except ValueError:
+            skipped += 1
+    values = np.asarray(values, dtype=float)
+    se = float(values.std(ddof=1)) if len(values) > 1 else float("nan")
+    return {
+        "n_resamples": n_resamples, "seed": seed, "skipped": skipped,
+        "rule": "instances resampled with replacement, whitening + orientation + skewness "
+                "recomputed on each resample; SE = standard deviation of the statistic",
+        "se": se,
+        "ratio": float(abs(skew) / se) if se and np.isfinite(se) and se > 0 else float("inf"),
+        "flip_fraction": float(np.mean(np.sign(values) != np.sign(skew))) if len(values) else float("nan"),
+        "warning_ratio": REFLECTION_WARNING_RATIO,
+    }
+
+
+def invariant_frame(z, y_bin):
+    """z centred, whitened, in the standard orientation, with the reflection
+    fixed by the sign of the skewness along the 45-degree diagonal, the near
+    duplicates merged and the coordinates rounded (see "Invariant TRACE" in the
+    module docstring). Returns (z, record)."""
+    zo, skew, orient_info, mean, w = _oriented_frame(z, y_bin)
     reflected = skew > REFLECTION_TIE
     tie = abs(skew) <= REFLECTION_TIE
-    z_out = np.round(rotate(zo, MIRROR_135) if reflected else zo, FRAME_DECIMALS)
+    z_ref = rotate(zo, MIRROR_135) if reflected else zo
+    z_merged, merge_info = merge_near_duplicates(z_ref, NEAR_DUPLICATE_MERGE_TOLERANCE)
+    z_out = np.round(z_merged, FRAME_DECIMALS)
+    boot = reflection_bootstrap(z, y_bin, skew)
+    if tie:
+        warning = "reflection undetermined: the skewness along the diagonal is zero"
+    elif boot["ratio"] < REFLECTION_WARNING_RATIO:
+        warning = (f"reflection not statistically determined: |skewness| = {abs(skew):.4f} is "
+                   f"{boot['ratio']:.2f} bootstrap standard errors from zero (< "
+                   f"{REFLECTION_WARNING_RATIO:g}; SE {boot['se']:.4f}, sign flipped in "
+                   f"{100 * boot['flip_fraction']:.1f}% of {boot['n_resamples']} resamples): "
+                   "another sample of instances could mirror the frame")
+    else:
+        warning = None
     record = {
         "decimals": FRAME_DECIMALS,
         "whitening": {"mean": mean.tolist(), "matrix": w.tolist(),
@@ -478,12 +581,19 @@ def invariant_frame(z, y_bin):
             "statistic": "skewness of z @ (1, 1)/sqrt(2) after the orientation (odd under the "
                          "mirror about the 135-degree line, which keeps the bad centroid)",
             "rule": f"mirror when the skewness > {REFLECTION_TIE}, so that it is never positive; "
-                    f"|skewness| <= {REFLECTION_TIE} is a tie: no mirror, recorded",
+                    f"|skewness| <= {REFLECTION_TIE} is a tie (exact symmetry): no mirror, recorded; "
+                    f"|skewness| < {REFLECTION_WARNING_RATIO:g} bootstrap standard errors: warning",
             "value_before": skew, "value_after": float(stats.skew(z_out @ DIAGONAL_45)),
             "applied": bool(reflected), "tie": bool(tie),
+            "bootstrap": boot,
         },
-        "warning": ("reflection undetermined: the skewness along the diagonal is zero"
-                    if tie else None),
+        "near_duplicates": {
+            **merge_info,
+            "rule": "distinct positions closer than the tolerance (whitened units, single "
+                    "linkage) take the mean of their points before the rounding; no instance "
+                    "is removed; identical points are not counted",
+        },
+        "warning": warning,
     }
     return z_out, record
 
