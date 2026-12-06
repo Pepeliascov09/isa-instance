@@ -1,0 +1,42 @@
+{
+  "dataset": {
+    "id": 458,
+    "name": "analcatdata_authorship",
+    "n_instances": 841,
+    "n_attributes": 69,
+    "dropped": [
+      "BookID"
+    ]
+  },
+  "sample": {
+    "n": 100,
+    "total_s": 0.92,
+    "timings_s": {
+      "statistical": 0.27,
+      "info_theory": 0.0,
+      "model_based": 0.01,
+      "landmarking": 0.35,
+      "clustering": 0.02,
+      "concept": 0.0,
+      "complexity": 0.26
+    },
+    "failures": {},
+    "n_features": 53
+  },
+  "full": {
+    "n": 841,
+    "total_s": 1.91,
+    "timings_s": {
+      "statistical": 0.7,
+      "info_theory": 0.01,
+      "model_based": 0.11,
+      "landmarking": 0.61,
+      "clustering": 0.3,
+      "concept": 0.04,
+      "complexity": 0.13
+    },
+    "failures": {},
+    "n_features": 53,
+    "nan_per_feature": {}
+  }
+}
