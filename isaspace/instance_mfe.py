@@ -418,8 +418,12 @@ def complexity(X, y):
     for tr, te in _folds(y):
         svm = LinearSVC(max_iter=5000, random_state=SEED).fit(Z[tr], y[tr])
         scores = svm.decision_function(Z[te])
-        col = np.searchsorted(svm.classes_, y[te])
-        own_score = scores[np.arange(len(te)), col]
+        if scores.ndim == 1:
+            # binary problem: one signed distance, positive for classes_[1]
+            own_score = np.where(y[te] == svm.classes_[1], scores, -scores)
+        else:
+            col = np.searchsorted(svm.classes_, y[te])
+            own_score = scores[np.arange(len(te)), col]
         hinge[te] = np.maximum(0.0, 1.0 - own_score)
         correct[te] = (svm.predict(Z[te]) == y[te]).astype(float)
     out["cx_l1_hinge"] = hinge

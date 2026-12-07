@@ -15,7 +15,12 @@ and writes to docs/pymfe_instance/:
 
 Usage (the .venv, Python 3.11, which has pymfe and pyhard):
     SSL_CERT_FILE=$(.venv/bin/python -m certifi) .venv/bin/python \
-        scripts/run_instance_mfe.py [--sample 100] [--pyhard]
+        scripts/run_instance_mfe.py [--sample 100] [--pyhard] [--data-id 458] [--out DIR]
+
+--data-id takes any OpenML id (the IC7 examples: iris 61, diabetes 37,
+blood-transfusion-service-center 1464, hill-valley 1479); the BookID column
+is dropped whenever it exists. --out defaults to docs/pymfe_instance for 458
+and to docs/pymfe_instance/<dataset name> otherwise.
 """
 
 import argparse
@@ -35,16 +40,19 @@ sys.path.insert(0, str(ROOT))
 from isaspace.instance_mfe import extract_all  # noqa: E402
 
 OUT = ROOT / "docs" / "pymfe_instance"
-DATA_ID = 458
+DATA_ID = 458               # analcatdata_authorship (the task's dataset)
 DROP = ["BookID"]
 SEED = 42
 
 
-def load():
-    d = fetch_openml(data_id=DATA_ID, as_frame=True)
-    X = d.data.drop(columns=[c for c in DROP if c in d.data.columns])
+def load(data_id=DATA_ID):
+    d = fetch_openml(data_id=data_id, as_frame=True)
+    dropped = [c for c in DROP if c in d.data.columns]
+    X = d.data.drop(columns=dropped)
     y = d.target.astype(str)
-    return X, y, d.details
+    details = dict(d.details)
+    details["dropped"] = dropped
+    return X, y, details
 
 
 def pyhard_and_portfolio(X, y):
@@ -100,20 +108,24 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--sample", type=int, default=100)
     ap.add_argument("--pyhard", action="store_true", help="also run PyHard + portfolio and compare")
+    ap.add_argument("--data-id", type=int, default=DATA_ID, help="OpenML dataset id")
+    ap.add_argument("--out", default=None, help="output folder")
     args = ap.parse_args(argv)
-    OUT.mkdir(parents=True, exist_ok=True)
-    X, y, details = load()
+    X, y, details = load(args.data_id)
+    out = Path(args.out) if args.out else (OUT if args.data_id == DATA_ID else OUT / details["name"])
+    out.mkdir(parents=True, exist_ok=True)
     print(f"{details['name']} v{details['version']}: {X.shape}, classes {y.value_counts().to_dict()}")
     Xv, yv = X.to_numpy(dtype=float), y.to_numpy()
-    log = {"dataset": {"id": DATA_ID, "name": details["name"], "n_instances": int(X.shape[0]),
-                       "n_attributes": int(X.shape[1]), "dropped": DROP}}
+    log = {"dataset": {"id": args.data_id, "name": details["name"], "n_instances": int(X.shape[0]),
+                       "n_attributes": int(X.shape[1]),
+                       "dropped": details["dropped"]}}
 
     rng = np.random.default_rng(SEED)
     idx = np.sort(rng.choice(len(yv), size=min(args.sample, len(yv)), replace=False))
     start = time.perf_counter()
     table, timings, failures = extract_all(Xv[idx], yv[idx])
     table.index = X.index[idx]
-    table.to_csv(OUT / "features_sample.csv", index_label="instance")
+    table.to_csv(out / "features_sample.csv", index_label="instance")
     log["sample"] = {"n": int(len(idx)), "total_s": round(time.perf_counter() - start, 2),
                      "timings_s": timings, "failures": failures, "n_features": int(table.shape[1])}
     print("sample:", log["sample"]["total_s"], "s", timings, "failures:", list(failures))
@@ -121,7 +133,7 @@ def main(argv=None):
     start = time.perf_counter()
     table, timings, failures = extract_all(Xv, yv)
     table.index = X.index
-    table.to_csv(OUT / "features_full.csv", index_label="instance")
+    table.to_csv(out / "features_full.csv", index_label="instance")
     log["full"] = {"n": int(len(yv)), "total_s": round(time.perf_counter() - start, 2),
                    "timings_s": timings, "failures": failures, "n_features": int(table.shape[1]),
                    "nan_per_feature": {c: int(v) for c, v in table.isna().sum().items() if v}}
@@ -131,12 +143,12 @@ def main(argv=None):
         start = time.perf_counter()
         ref = pyhard_and_portfolio(X, y)
         ref.index = X.index
-        ref.to_csv(OUT / "pyhard_portfolio.csv", index_label="instance")
+        ref.to_csv(out / "pyhard_portfolio.csv", index_label="instance")
         log["pyhard_portfolio_s"] = round(time.perf_counter() - start, 2)
         comp = compare(table, ref)
-        comp.to_csv(OUT / "comparison.csv", index=False)
+        comp.to_csv(out / "comparison.csv", index=False)
         print("pyhard + portfolio:", log["pyhard_portfolio_s"], "s")
-    (OUT / "timings.json").write_text(json.dumps(log, indent=2))
+    (out / "timings.json").write_text(json.dumps(log, indent=2))
     return 0
 
 

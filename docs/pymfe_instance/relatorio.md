@@ -19,7 +19,7 @@ referência deve ser trocada.
 | Item | Valor verificado |
 |---|---|
 | Ambiente | `.venv` (Python 3.11.9): **PyMFE 0.4.4**, PyHard 2.2.4, scikit-learn 1.5.2, python-igraph 1.0.0. O `.venv-isa` (3.12) não tem PyMFE nem PyHard. |
-| PyMFE 0.4.4 | **112 medidas em 11 grupos**: general 11, statistical 29, info-theory 8, model-based 14, landmarking 7, relative 7, clustering 8, complexity 22, itemset 2, concept 4 (`MFE.valid_metafeatures(groups=[g])`). |
+| PyMFE 0.4.4 | **112 medidas em 10 grupos**: general 11, statistical 29, info-theory 8, model-based 14, landmarking 7, relative 7, clustering 8, complexity 22, itemset 2, concept 4 (`MFE.valid_metafeatures(groups=[g])`). |
 | OpenML 458 | `analcatdata_authorship` v1, carregado com `fetch_openml(data_id=458)`: **841 instâncias, 70 atributos inteiros, 4 classes** (Austen 317, London 296, Shakespeare 173, Milton 55). Confere com o que foi apurado. Na máquina foi preciso `SSL_CERT_FILE=$(.venv/bin/python -m certifi)` para o download. |
 | BookID | **Não é um identificador global de livro**: tem 12 valores e é uma numeração *dentro* de cada autor. A tabela cruzada BookID × Author mostra 7 dos 12 valores com mais de uma classe (ex.: BookID 1 tem 45 Austen, 51 London, 46 Milton, 13 Shakespeare); só BookID 8–12 são exclusivos de Shakespeare. Então vaza a classe **parcialmente** (BookID ≥ 8 ⇒ Shakespeare; Milton só em 1 e 2), não totalmente. Foi **excluído** das features em todo o protótipo (69 atributos restantes), porque não é uma contagem de palavra e carrega informação de rótulo. Registrado como dúvida (seção 6). |
 | Dataset é muito fácil | Com o portfólio da IC7 (kNN, árvore, NB, logreg, SVM RBF, RF; 5 folds): acurácias 0,94–0,996; **779 de 841 instâncias com `n_wrong = 0`** e só 9 com `n_wrong ≥ 2`; mediana de `ih` 0,021. Isso limita o que as correlações com dificuldade dizem (seção 4). |
@@ -372,3 +372,161 @@ Deixei de fora, apesar de (a): `cx_hubs` (degenera em grafos desconexos),
   (clustering, concept, complexity, cl_pb) e o jackknife limitam o protótipo
   a alguns milhares de instâncias.
 - Não há testes automatizados do módulo novo.
+
+## 8. Segundo dataset: diabetes (OpenML 37), 06/12/2026
+
+### 8.1 Escolha do dataset
+
+Conferido em `resultados/table_*.csv` (portfólio da IC7, 5 folds) antes de
+rodar:
+
+| Dataset | n | n_wrong = 0 | n_wrong ≥ 1 | n_wrong ≥ 2 | acurácia média | mediana de ih |
+|---|---|---|---|---|---|---|
+| iris | 150 | 140 (93,3 %) | 10 | 8 | 0,956 | 0,018 |
+| diabetes | 768 | 392 (51,0 %) | **376** | 240 | 0,748 | 0,249 |
+| blood-transfusion-service-center | 748 | 443 (59,2 %) | 305 | 243 | 0,755 | 0,212 |
+| hill-valley | 1212 | 139 (11,5 %) | 1073 | 870 | 0,555 | 0,476 |
+
+O diabetes é o de dificuldade intermediária com mais instâncias erradas por
+pelo menos um algoritmo (376). Em `n_wrong ≥ 2` empata com o
+blood-transfusion (240 × 243). O hill-valley, o mais difícil, ficou de fora
+por ter gradiente de dificuldade fraco. BookID não existe no diabetes; o
+script continua a excluí-lo quando a coluna existe.
+
+O script ganhou as opções `--data-id` (id do OpenML) e `--out`; o comando
+foi:
+
+```
+SSL_CERT_FILE=$(.venv/bin/python -m certifi) .venv/bin/python scripts/run_instance_mfe.py --data-id 37 --sample 100 --pyhard
+```
+
+Saídas em `docs/pymfe_instance/diabetes/`. Diabetes v1: 768 instâncias, 8
+atributos, 2 classes (tested_negative 500, tested_positive 268).
+
+### 8.2 Erro encontrado e corrigido
+
+Na primeira execução o grupo **complexity falhou** na amostra e no completo
+(`IndexError: too many indices for array: array is 1-dimensional`), em
+`cx_l1_hinge`. Causa verificada com um exemplo mínimo: com **2 classes**,
+`LinearSVC.decision_function` devolve um vetor 1-D (a distância assinada da
+classe `classes_[1]`); com 3 ou mais classes devolve uma matriz com uma
+coluna por classe. O código indexava sempre como matriz. O 458 tem 4
+classes, por isso o erro não apareceu antes. Correção em
+`isaspace/instance_mfe.py`: no caso binário, a pontuação da classe
+verdadeira é `+s` se `y == classes_[1]` e `−s` caso contrário; a perda hinge
+continua `max(0, 1 − pontuação)`. Depois da correção: nenhuma falha nos dois
+datasets; o 458 refeito deu os mesmos 53 atributos (amostra 0,95 s, completo
+1,93 s, PyHard + portfólio 2,25 s; as pequenas diferenças de tempo em
+relação à seção 3.1 são variação de execução).
+
+### 8.3 Tempo e falhas
+
+| Etapa | 458 (841 × 69) | diabetes (768 × 8) |
+|---|---|---|
+| amostra de 100, total | 0,95 s | 0,35 s |
+| completo: statistical | 0,68 s | 0,33 s |
+| info_theory | 0,01 s | 0,00 s |
+| model_based | 0,12 s | 0,03 s |
+| landmarking | 0,61 s | 0,10 s |
+| clustering | 0,32 s | 0,22 s |
+| concept | 0,04 s | 0,04 s |
+| complexity | 0,14 s | 0,04 s |
+| **completo, total** | **1,93 s** | **0,78 s** |
+| PyHard 2.2.4 + portfólio | 2,25 s | 1,52 s |
+| falhas / NaN | nenhuma / 0 | nenhuma / 0 |
+
+Com 8 atributos em vez de 69, o jackknife (statistical) e os landmarkers
+caem proporcionalmente; o que depende de n² (clustering, concept) muda pouco.
+`mb_leaf_impurity` continua constante 0 (mesma causa da seção 3.2).
+
+### 8.4 Quantas instâncias cada modelo erra
+
+Portfólio da IC7 (5 folds, semente 42, refeito pelo script nos mesmos dados):
+
+| Modelo | 458 (de 841) | diabetes (de 768) |
+|---|---|---|
+| knn | 5 | 209 |
+| tree | 49 | 230 |
+| nb | 11 | 188 |
+| logreg | 3 | 173 |
+| svm_rbf | 4 | 183 |
+| rf | 7 | 178 |
+| distribuição de n_wrong (0…6) | 779, 53, 4, 3, 1, 1, 0 | 393, 136, 46, 31, 40, 52, 70 |
+| mediana de ih | 0,021 | 0,249 |
+
+Landmarkers e árvore out-of-fold (10 folds, do protótipo):
+
+| Modelo | 458 | diabetes |
+|---|---|---|
+| best_node (toco no melhor atributo) | 318 | 212 |
+| random_node | 431 | 267 |
+| worst_node | 482 | 271 |
+| linear_discr (LDA) | 3 | 177 |
+| naive_bayes | 12 | 188 |
+| one_nn | 6 | 232 |
+| elite_nn (1-NN num atributo) | 342 | 288 |
+| árvore completa (`mb_tree_correct`) | 65 | 228 |
+| SVM linear (`cx_l2_correct`) | 7 | 173 |
+
+No diabetes 70 instâncias são erradas pelos seis algoritmos do portfólio e
+só 51 % não são erradas por nenhum: há variância de dificuldade para
+correlacionar, ao contrário do 458.
+
+Nota: a distribuição de `n_wrong` refeita difere em poucas instâncias da
+`resultados/table_diabetes.csv` versionada (392/136/47/32/39/52/70 lá,
+393/136/46/31/40/52/70 aqui). A tabela foi gerada noutro ambiente; a
+diferença é de 1 a 2 instâncias por nível e não altera nada do que segue.
+
+### 8.5 Distribuição das 5 features prioritárias
+
+| Feature | Dataset | média | d.p. | q10 | mediana | q90 | ρ n_wrong | ρ ih | PyHard mais próxima (ρ) |
+|---|---|---|---|---|---|---|---|---|---|
+| lm_naive_bayes_correct | 458 | 0,986 | 0,119 | 1 | 1 | 1 | −0,40 | −0,20 | kDN (−0,34) |
+| | diabetes | 0,755 | 0,430 | 0 | 1 | 1 | **−0,75** | **−0,68** | CL (−0,74) |
+| mb_tree_correct | 458 | 0,923 | 0,267 | 1 | 1 | 1 | −0,39 | −0,34 | DS (−0,36) |
+| | diabetes | 0,703 | 0,457 | 0 | 1 | 1 | **−0,58** | **−0,58** | DS (−0,54) |
+| it_pmi_min | 458 | −2,03 | 0,93 | −3,20 | −1,87 | −1,02 | −0,23 | −0,61 | N2 (−0,29) |
+| | diabetes | −0,48 | 0,45 | −1,34 | −0,39 | −0,03 | **−0,57** | **−0,68** | CL (−0,70) |
+| cl_pb | 458 | −0,58 | 0,15 | −0,72 | −0,61 | −0,40 | 0,20 | 0,62 | LSC (0,63) |
+| | diabetes | −0,15 | 0,21 | −0,40 | −0,17 | 0,16 | **0,77** | **0,89** | CL (0,96) |
+| cx_l1_hinge | 458 | 0,04 | 0,21 | 0 | 0 | 0 | 0,16 | 0,34 | Harmfulness (0,32) |
+| | diabetes | 0,63 | 0,50 | 0 | 0,57 | 1,34 | **0,79** | **0,89** | CL (0,89) |
+
+Leitura:
+
+- No 458 as cinco têm distribuição degenerada (q10 = mediana = q90 nos
+  acertos; hinge 0 em mais de 90 % das instâncias): o dataset não as
+  exercita. No diabetes todas têm dispersão (acertos de 70–75 %, hinge com
+  mediana 0,57 e q90 1,34, PMI mínima entre −1,3 e 0).
+- No diabetes todas as cinco correlacionam forte com a dificuldade: ρ com
+  `ih` de −0,58 (árvore) a 0,89 (hinge e ponto-bisserial). Para calibrar, a
+  melhor medida do PyHard no diabetes é CL/CLD (ρ = 0,88 com `ih`, 0,78 com
+  `n_wrong`), seguida de kDN (0,86) e DS (0,77). `cx_l1_hinge` (0,89) e
+  `cl_pb` (0,89) ficam no mesmo patamar de CL; nenhuma supera claramente.
+- **Redundância com CL no diabetes**: a medida do PyHard mais próxima de
+  quatro das cinco passou a ser CL, com ρ de 0,70 a **0,96** (`cl_pb`). No
+  458 a mais próxima era outra em cada caso e com ρ ≤ 0,63. Ou seja, num
+  problema binário com 8 atributos, onde a dificuldade é quase toda
+  "proximidade da fronteira", ponto-bisserial, hinge e PMI mínima medem o
+  mesmo que a verossimilhança de classe do Naive Bayes. A que menos se
+  parece com o PyHard no diabetes é `mb_tree_correct` (DS, −0,54).
+- O ranking interno muda entre datasets: no 458 a mais correlacionada com
+  `n_wrong` era `lm_naive_bayes_correct` e `cx_l1_hinge` era a mais fraca; no
+  diabetes `cx_l1_hinge` e `cl_pb` são as mais fortes.
+
+As cinco prioridades **não foram alteradas** (regra da tarefa). O que o
+diabetes acrescenta à decisão: (i) `cx_l1_hinge` e `cl_pb` se confirmam como
+as mais informativas quando há dificuldade para medir, mas (ii) no binário
+são quase intercambiáveis com CL, então a contribuição nova delas depende de
+quantas classes e atributos o problema tem; (iii) `mb_tree_correct` é a que
+mais mantém distância do PyHard nos dois datasets. Isso vale como argumento
+na reunião, não como mudança de lista.
+
+### 8.6 Outras colunas no diabetes
+
+Entre as 53, as mais correlacionadas com `ih` fora das prioritárias:
+`lm_linear_discr_ptrue` (−0,89), `cl_silhouette` (−0,88, mas 0,96 com CL),
+`cl_int_ratio` (0,88, 0,96 com CL), `lm_naive_bayes_ptrue` (−0,85),
+`st_centroid_ratio` (0,82), `lm_n_correct` (−0,79), `co_conceptvar` (0,76),
+`cx_degree` (−0,73). Todas têm CL como medida do PyHard mais próxima
+(|ρ| 0,82–0,96). Arquivo completo: `docs/pymfe_instance/diabetes/comparison.csv`.

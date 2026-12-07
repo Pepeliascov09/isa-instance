@@ -10,33 +10,34 @@
   },
   "sample": {
     "n": 100,
-    "total_s": 0.92,
+    "total_s": 0.95,
     "timings_s": {
       "statistical": 0.27,
-      "info_theory": 0.0,
-      "model_based": 0.01,
-      "landmarking": 0.35,
+      "info_theory": 0.01,
+      "model_based": 0.02,
+      "landmarking": 0.37,
       "clustering": 0.02,
       "concept": 0.0,
-      "complexity": 0.26
+      "complexity": 0.25
     },
     "failures": {},
     "n_features": 53
   },
   "full": {
     "n": 841,
-    "total_s": 1.91,
+    "total_s": 1.93,
     "timings_s": {
-      "statistical": 0.7,
+      "statistical": 0.68,
       "info_theory": 0.01,
-      "model_based": 0.11,
+      "model_based": 0.12,
       "landmarking": 0.61,
-      "clustering": 0.3,
+      "clustering": 0.32,
       "concept": 0.04,
-      "complexity": 0.13
+      "complexity": 0.14
     },
     "failures": {},
     "n_features": 53,
     "nan_per_feature": {}
-  }
+  },
+  "pyhard_portfolio_s": 2.25
 }
