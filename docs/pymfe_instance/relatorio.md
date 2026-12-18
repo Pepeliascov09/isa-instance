@@ -7,12 +7,15 @@ Tarefa pedida por e-mail em 02/12/2026; apresentação na Reunião IC de
 Tudo aqui é em **nível de observação**: cada linha é uma instância do
 dataset. A ISA em nível de dataset (IC8, Bernardo) não entra.
 
-Referência de ISA usada: o artigo que está no repositório,
-`reference/matilda/ml_classification/paper.pdf`, citado em
-`paper_reference.json` como Muñoz, Villanova, Baatar & Smith-Miles (2018),
-*Instance spaces for machine learning classification*, Machine Learning. Eu
-não tive acesso ao anexo do e-mail; se o anexo for outro artigo, a
-referência deve ser trocada.
+Referência de ISA: o material enviado pela Profa. Ana (anexo do e-mail
+"Artigo ISA e conjunto fácil", 02/12/2026, arquivo `ISA-BOOK1_paper__3 (1).pdf`)
+é o capítulo Lorena, A. C., *Two Perspectives on Instance Space Analysis in
+Machine Learning: Across and Within Datasets* (25 pp., nov. 2026). A
+perspectiva "within datasets" (instâncias de um dataset como pontos do
+espaço) é a deste relatório. Como referência de fundo, citada no capítulo
+(ref. 23), fica Muñoz, Villanova, Baatar & Smith-Miles (2018), *Instance
+spaces for machine learning classification*, Machine Learning 107(1),
+109–147, que é o artigo em `reference/matilda/ml_classification/paper.pdf`.
 
 ## 0. Ambiente e verificações iniciais
 
@@ -353,8 +356,11 @@ Deixei de fora, apesar de (a): `cx_hubs` (degenera em grafos desconexos),
 5. **Distância**: usei euclidiana em tudo (Gower colapsa com discretos, como
    já visto); o PyHard usa Gower por padrão. Manter euclidiana padronizada no
    protótipo e comparar com o PyHard reconfigurado para euclidiana?
-6. **Artigo do ISA**: usei o Muñoz et al. (2018) do repositório; é o anexo do
-   e-mail?
+6. **Artigo do ISA** — *resolvida*: o anexo do e-mail é o capítulo da Lorena,
+   *Two Perspectives on Instance Space Analysis in Machine Learning: Across
+   and Within Datasets* (2026), não o Muñoz et al. (2018). A referência da
+   seção 0 foi corrigida; o Muñoz et al. (2018) fica como referência de
+   fundo (ref. 23 do capítulo).
 7. **Medidas (b) não implementadas** (f1, f3/f4, l3, n4, class_conc,
    attr_conc, forma da subárvore, two_itemset): vale implementar alguma
    antes da reunião ou a lista com as definições basta?
